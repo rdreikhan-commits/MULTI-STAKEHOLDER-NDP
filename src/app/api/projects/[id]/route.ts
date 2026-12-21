@@ -277,11 +277,13 @@ export async function GET(
     7: [
       {
         label: "Izin lengkap diverifikasi Pemerintah",
-        ok: project.labTests.some(
-          (l) =>
-            ["HALAL_CHECKLIST", "SNI_CHECKLIST", "DISTRIBUTION_PERMIT"].includes(l.recordType) &&
-            l.resultStatus === "PASSED"
-        ),
+        ok:
+          ["LAUNCHED", "CLOSED"].includes(project.status) ||
+          project.labTests.some(
+            (l) =>
+              ["HALAL_CHECKLIST", "SNI_CHECKLIST", "DISTRIBUTION_PERMIT"].includes(l.recordType) &&
+              l.resultStatus === "PASSED"
+          ),
       },
     ],
   };

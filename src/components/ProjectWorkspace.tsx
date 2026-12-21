@@ -27,6 +27,7 @@ import {
   Upload,
   FileText,
   Printer,
+  Search,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -69,8 +70,10 @@ export function ProjectWorkspace({
   const [collabRole, setCollabRole] = useState("ROLE_AKADEMISI");
   const [collabMessage, setCollabMessage] = useState("");
 
-  const [inviteUserId, setInviteUserId] = useState("");
-  const [inviteRaci, setInviteRaci] = useState("R");
+  const [partnerQuery, setPartnerQuery] = useState("");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [partnerResults, setPartnerResults] = useState<any[]>([]);
+  const [searchingPartners, setSearchingPartners] = useState(false);
 
   const [ideaTitle, setIdeaTitle] = useState("");
   const [ideaDesc, setIdeaDesc] = useState("");
@@ -202,6 +205,27 @@ export function ProjectWorkspace({
   useEffect(() => {
     loadProject();
   }, [loadProject]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      setSearchingPartners(true);
+      try {
+        const res = await fetch(
+          `/api/partners?limit=12${partnerQuery.trim() ? `&q=${encodeURIComponent(partnerQuery.trim())}` : ""}`
+        );
+        if (res.ok && !cancelled) {
+          setPartnerResults((await res.json()).partners || []);
+        }
+      } finally {
+        if (!cancelled) setSearchingPartners(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [partnerQuery]);
 
   if (loading || !data) {
     return (
@@ -2377,7 +2401,8 @@ export function ProjectWorkspace({
             const checklist: { label: string; ok: boolean }[] =
               data.gateChecklist?.[selectedStageNo] || [];
             const allChecklistOk = checklist.length > 0 && checklist.every((c) => c.ok);
-            const isStage7LaunchGate = selectedStageNo === 7 && project.status !== "LAUNCHED";
+            const isStageFinished = ["LAUNCHED", "CLOSED", "ARCHIVED"].includes(project.status);
+            const isStage7LaunchGate = selectedStageNo === 7 && !isStageFinished;
 
             const doneCount = checklist.filter((c) => c.ok).length;
 
@@ -2387,9 +2412,11 @@ export function ProjectWorkspace({
                   <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
                     <CheckCircle2 className="h-4 w-4 text-[#D9AC00]" />
                     <span>
-                      {selectedStageNo === 7
-                        ? "Persetujuan Peluncuran (Pemerintah)"
-                        : `Kelengkapan Tahap ${selectedStageNo}`}
+                      {isStageFinished
+                        ? `Status Tahap ${selectedStageNo} (${project.status})`
+                        : selectedStageNo === 7
+                          ? "Persetujuan Peluncuran (Pemerintah)"
+                          : `Kelengkapan Tahap ${selectedStageNo}`}
                     </span>
                   </div>
                   <span className="font-mono-num rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D63ED]">
@@ -2421,7 +2448,15 @@ export function ProjectWorkspace({
                   </div>
                 )}
 
-                {isStage7LaunchGate ? (
+                {isStageFinished ? (
+                  <div className="mt-3 rounded-xl bg-[#DCFCE7] p-3 text-xs font-semibold text-[#15803D]">
+                    {project.status === "CLOSED"
+                      ? "✔ Proyek telah dirilis dan selesai (ditutup)."
+                      : project.status === "LAUNCHED"
+                        ? "✔ Produk telah disetujui Pemerintah dan dirilis ke katalog publik."
+                        : "Proyek berstatus arsip (hanya baca)."}
+                  </div>
+                ) : isStage7LaunchGate ? (
                   currentUser.roleCode === "ROLE_PEMERINTAH" ? (
                     <div className="mt-3 space-y-2.5">
                       <button
@@ -2621,51 +2656,83 @@ export function ProjectWorkspace({
           </div>
 
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
-              <Users className="h-4 w-4 text-[#D9AC00]" />
-              <span>Tim Mitra</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
+                <Users className="h-4 w-4 text-[#D9AC00]" />
+                <span>Tim Mitra</span>
+              </div>
+              <span className="text-[10px] font-semibold text-[#64748B]">RACI Otomatis</span>
             </div>
 
-            {isOwner && data.availableStakeholders?.length > 0 && !isArchived && (
+            {isOwner && !isArchived && (
               <div className="mt-3 space-y-2 rounded-xl bg-[#F8FAFC] p-3">
-                <select
-                  value={inviteUserId}
-                  onChange={(e) => setInviteUserId(e.target.value)}
-                  className="w-full rounded border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs"
-                >
-                  <option value="">-- Pilih Mitra --</option>
-                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {data.availableStakeholders.map((u: any) => (
-                    <option key={u.id} value={u.id}>
-                      {u.fullName}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-2">
-                  <select
-                    value={inviteRaci}
-                    onChange={(e) => setInviteRaci(e.target.value)}
-                    className="rounded border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    <option value="R">Pelaksana (R)</option>
-                    <option value="C">Konsultasi (C)</option>
-                    <option value="I">Informasi (I)</option>
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!inviteUserId || submitting}
-                    onClick={() =>
-                      apiCall(
-                        `/api/projects/${project.id}/members`,
-                        "POST",
-                        { userId: inviteUserId, raciCode: inviteRaci },
-                        "Undangan terkirim."
+                <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
+                  <input
+                    value={partnerQuery}
+                    onChange={(e) => setPartnerQuery(e.target.value)}
+                    placeholder="Cari nama, instansi, atau email mitra..."
+                    className="w-full bg-transparent text-xs text-[#0F172A] placeholder-[#94A3B8] outline-none"
+                  />
+                </div>
+
+                <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                  {searchingPartners ? (
+                    <div className="py-2 text-center text-[11px] text-[#64748B]">
+                      Mencari mitra...
+                    </div>
+                  ) : partnerResults.length === 0 ? (
+                    <div className="py-2 text-center text-[11px] text-[#64748B]">
+                      Mitra tidak ditemukan.
+                    </div>
+                  ) : (
+                    partnerResults
+                      .filter(
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        (u: any) => !(project.members || []).some((m: any) => m.userId === u.id)
                       )
-                    }
-                    className="flex-1 rounded bg-[#1D63ED] px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    Undang
-                  </button>
+                      .slice(0, 6)
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      .map((u: any) => {
+                        const autoRaciLabel =
+                          u.role?.code === "ROLE_PEMERINTAH"
+                            ? "Konsultasi (C)"
+                            : "Pelaksana (R)";
+                        return (
+                          <div
+                            key={u.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-white p-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold text-[#0F172A]">
+                                {u.fullName}
+                              </div>
+                              <div className="truncate text-[10px] text-[#64748B]">
+                                {u.stakeholderProfile?.institutionName || u.role?.name} ·{" "}
+                                <span className="font-semibold text-[#1D63ED]">
+                                  {autoRaciLabel}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() =>
+                                apiCall(
+                                  `/api/projects/${project.id}/members`,
+                                  "POST",
+                                  { userId: u.id },
+                                  `Undangan otomatis (${autoRaciLabel}) terkirim ke ${u.fullName}.`
+                                )
+                              }
+                              className="shrink-0 rounded-full bg-[#1D63ED] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#154BB8]"
+                            >
+                              Undang
+                            </button>
+                          </div>
+                        );
+                      })
+                  )}
                 </div>
               </div>
             )}
@@ -2679,7 +2746,9 @@ export function ProjectWorkspace({
                 >
                   <div>
                     <div className="font-semibold text-[#0F172A]">{m.user?.fullName}</div>
-                    <div className="text-[11px] text-[#64748B]">{m.user?.role?.name}</div>
+                    <div className="text-[11px] text-[#64748B]">
+                      {m.user?.role?.name} · RACI: <strong>{m.raciCode}</strong>
+                    </div>
                   </div>
                   <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D63ED]">
                     {m.invitationStatus}

@@ -23,7 +23,7 @@ export function StageStepper({
   onSelectStage: (stageNo: number) => void;
 }) {
   return (
-    <div className="w-full overflow-x-auto pb-1">
+    <div className="w-full overflow-x-auto px-1 py-1.5">
       <div className="flex min-w-[680px] items-stretch gap-2">
         {NPD_STAGES_META.map((meta) => {
           const st = stages.find((s) => s.stageNo === meta.stageNo);

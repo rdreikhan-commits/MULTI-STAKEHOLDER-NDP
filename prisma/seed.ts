@@ -754,10 +754,51 @@ async function main() {
       stageNo: 7,
       versionNo: "v1.0",
       decision: "PASS_GO",
-      decidedBy: umkmUser.id,
-      notes: "Produk resmi diluncurkan pada Expo Kulit Kab. Garut 2026 & membuka evaluasi Fase D (M11).",
+      decidedBy: pemerintahUser.id,
+      notes: "Izin edar & sertifikasi diverifikasi Pemerintah. Produk resmi diluncurkan pada Expo Kulit Kab. Garut 2026.",
       decidedAt: new Date("2026-11-15T10:00:00Z"),
     },
+  });
+
+  await prisma.idea.create({
+    data: {
+      projectId: p3.id,
+      authorId: umkmUser.id,
+      sourceType: "MARKET_TREND",
+      title: "Jaket Kulit Domba Garut Protektor Touring Ringan",
+      description: "Jaket kulit touring ringan dengan ventilasi tersembunyi dan protektor bahu-siku standar SNI.",
+      targetSegment: "Komunitas touring motor & pekerja komuter usia 25–48 tahun",
+      materialRef: "Kulit Domba Garut Tipis + Hardware YKK Brass",
+      rdFeasibilityScore: 4.7,
+      weightedScore: 4.65,
+      supplyAvailable: true,
+      regulationNotes: "Sesuai standar protektor & SNI tekstil/kulit.",
+      status: "APPROVED",
+    },
+  });
+
+  await prisma.labTestCertification.createMany({
+    data: [
+      {
+        projectId: p3.id,
+        testedBy: akademisiUser.id,
+        recordType: "LAB_QUALITY_TEST",
+        title: "Uji Ketahanan Gesek & Jahitan Jaket Touring",
+        resultStatus: "PASSED",
+        metricsJson: JSON.stringify({ kekuatanJahitan: "450N", ketahananGesek: "Lolos 1200 siklus" }),
+        recommendations: "Lulus uji ketahanan jahitan 450N dan kelenturan kulit domba.",
+      },
+      {
+        projectId: p3.id,
+        testedBy: pemerintahUser.id,
+        recordType: "DISTRIBUTION_PERMIT",
+        title: "Izin Edar & SNI Jaket Touring Sukaregang",
+        certificateRef: "SNI-JKT-GRT-2026-018",
+        resultStatus: "PASSED",
+        metricsJson: JSON.stringify({ verifikator: "Pemerintah Kab. Garut", nomorIzin: "SNI-JKT-GRT-2026-018" }),
+        recommendations: "Disetujui untuk peluncuran komersial penuh.",
+      },
+    ],
   });
 
   await prisma.supplierQuote.create({

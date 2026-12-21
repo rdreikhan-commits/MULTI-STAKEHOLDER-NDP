@@ -42,18 +42,28 @@ export async function POST(
     );
   }
 
+  // Otomatisasi kode RACI standar per peran stakeholder sesuai Matriks RACI 5 Stakeholder
+  const autoRaciByRole: Record<string, string> = {
+    ROLE_AKADEMISI: "R",
+    ROLE_SUPPLIER: "R",
+    ROLE_PEMERINTAH: "C",
+    ROLE_KONSUMEN: "C",
+    ROLE_UMKM: "A",
+  };
+  const resolvedRaci = autoRaciByRole[targetUser.role.code] || raciCode || "R";
+
   const member = await prisma.projectMember.upsert({
     where: { projectId_userId: { projectId: id, userId } },
     update: {
       roleInProject: roleInProject || targetUser.role.name,
-      raciCode: raciCode || "R",
+      raciCode: resolvedRaci,
       invitationStatus: "PENDING",
     },
     create: {
       projectId: id,
       userId,
       roleInProject: roleInProject || targetUser.role.name,
-      raciCode: raciCode || "R",
+      raciCode: resolvedRaci,
       invitationStatus: "PENDING",
       invitedBy: session.userId,
     },

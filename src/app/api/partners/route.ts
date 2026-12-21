@@ -9,6 +9,10 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const roleFilter = searchParams.get("role"); // ROLE_AKADEMISI | ROLE_SUPPLIER | ROLE_PEMERINTAH
+  const queryText = (searchParams.get("q") || "").trim();
+  const qLower = queryText.toLowerCase();
+  const qTitle = qLower.replace(/\b\w/g, (c) => c.toUpperCase());
+  const limitParam = Number(searchParams.get("limit") || 0);
 
   const roles = roleFilter
     ? [roleFilter]
@@ -19,7 +23,22 @@ export async function GET(req: Request) {
       status: "ACTIVE",
       deletedAt: null,
       role: { code: { in: roles } },
+      ...(queryText
+        ? {
+            OR: [
+              { fullName: { contains: queryText } },
+              { fullName: { contains: qLower } },
+              { fullName: { contains: qTitle } },
+              { email: { contains: qLower } },
+              { stakeholderProfile: { institutionName: { contains: queryText } } },
+              { stakeholderProfile: { institutionName: { contains: qTitle } } },
+              { stakeholderProfile: { expertiseOrCategory: { contains: queryText } } },
+              { stakeholderProfile: { expertiseOrCategory: { contains: qLower } } },
+            ],
+          }
+        : {}),
     },
+    take: limitParam > 0 ? Math.min(limitParam, 100) : 50,
     select: {
       id: true,
       fullName: true,

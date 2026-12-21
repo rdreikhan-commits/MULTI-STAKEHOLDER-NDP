@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   X,
-  Repeat,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -536,23 +535,6 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2.5">
-          {demoMode && (
-            <div className="flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5">
-              <Repeat className="h-3.5 w-3.5 text-[#1D63ED]" />
-              <select
-                value={user.email}
-                onChange={(e) => handleDemoSwitch(e.target.value)}
-                className="max-w-[115px] bg-transparent text-xs font-medium text-[#1E293B] outline-none sm:max-w-none"
-              >
-                {OFFICIAL_ROLES.map((r) => (
-                  <option key={r.code} value={r.demoEmail}>
-                    {r.shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
           <div className="relative">
             <button
               type="button"
