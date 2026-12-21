@@ -147,6 +147,7 @@ export function ProjectWorkspace({
   const [gateDecision, setGateDecision] = useState<
     "PASS_GO" | "HOLD" | "REVISION_ROLLBACK" | "NO_GO_ARCHIVE" | "CLOSE_PROJECT"
   >("PASS_GO");
+  const [showGateAdvanced, setShowGateAdvanced] = useState(false);
   const [rollbackTarget, setRollbackTarget] = useState<number>(5);
   const [gateNotes, setGateNotes] = useState("");
   const [permitTitle, setPermitTitle] = useState("");
@@ -2378,16 +2379,21 @@ export function ProjectWorkspace({
             const allChecklistOk = checklist.length > 0 && checklist.every((c) => c.ok);
             const isStage7LaunchGate = selectedStageNo === 7 && project.status !== "LAUNCHED";
 
+            const doneCount = checklist.filter((c) => c.ok).length;
+
             return (
               <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-                <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
-                  <ShieldAlert className="h-4 w-4 text-[#D9AC00]" />
-                  <span>
-                    {selectedStageNo === 7
-                      ? "Persetujuan Peluncuran (Pemerintah)"
-                      : selectedStageNo === 2
-                        ? "Gerbang 2 — Validasi Sistem & Mitra"
-                        : `Gerbang Tahap ${selectedStageNo} (UMKM)`}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
+                    <CheckCircle2 className="h-4 w-4 text-[#D9AC00]" />
+                    <span>
+                      {selectedStageNo === 7
+                        ? "Persetujuan Peluncuran (Pemerintah)"
+                        : `Kelengkapan Tahap ${selectedStageNo}`}
+                    </span>
+                  </div>
+                  <span className="font-mono-num rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D63ED]">
+                    {doneCount}/{checklist.length}
                   </span>
                 </div>
 
@@ -2401,7 +2407,7 @@ export function ProjectWorkspace({
                       >
                         {item.ok ? "✔" : "○"}
                       </span>
-                      <span className={item.ok ? "text-[#0F172A]" : "text-[#64748B]"}>
+                      <span className={item.ok ? "text-[#0F172A] font-medium" : "text-[#64748B]"}>
                         {item.label}
                       </span>
                     </div>
@@ -2418,26 +2424,25 @@ export function ProjectWorkspace({
                 {isStage7LaunchGate ? (
                   currentUser.roleCode === "ROLE_PEMERINTAH" ? (
                     <div className="mt-3 space-y-2.5">
-                      <textarea
-                        value={gateNotes}
-                        onChange={(e) => setGateNotes(e.target.value)}
-                        placeholder="Catatan persetujuan peluncuran..."
-                        rows={2}
-                        className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                      />
                       <button
                         type="button"
-                        disabled={submitting || !gateNotes || !allChecklistOk}
+                        disabled={submitting || !allChecklistOk}
                         onClick={async () => {
                           const ok = await apiCall(
                             `/api/projects/${project.id}/gate`,
                             "POST",
-                            { stageNo: 7, decision: "PASS_GO", notes: gateNotes },
+                            {
+                              stageNo: 7,
+                              decision: "PASS_GO",
+                              notes:
+                                gateNotes.trim() ||
+                                "Izin dan kelengkapan peluncuran disetujui Pemerintah.",
+                            },
                             "Peluncuran produk disetujui Pemerintah."
                           );
                           if (ok) setGateNotes("");
                         }}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1D63ED] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#154BB8] disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1D63ED] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#154BB8] disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4 text-[#F2C200]" />
                         ACC Peluncuran Produk
@@ -2450,92 +2455,144 @@ export function ProjectWorkspace({
                   )
                 ) : isOwner && currentUser.roleCode === "ROLE_UMKM" ? (
                   <div className="mt-3 space-y-2.5">
-                    <select
-                      value={gateDecision}
-                      onChange={(e) =>
-                        setGateDecision(
-                          e.target.value as
-                            | "PASS_GO"
-                            | "HOLD"
-                            | "REVISION_ROLLBACK"
-                            | "NO_GO_ARCHIVE"
-                            | "CLOSE_PROJECT"
-                        )
-                      }
-                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold"
-                    >
-                      {selectedStageNo < 7 && (
-                        <option value="PASS_GO">Lolos → Tahap {selectedStageNo + 1}</option>
-                      )}
-                      {project.status === "LAUNCHED" && (
-                        <option value="CLOSE_PROJECT">Tutup Proyek (Selesai)</option>
-                      )}
-                      <option value="HOLD">Tunda Sementara</option>
-                      <option value="REVISION_ROLLBACK">
-                        Revisi / Kembali ke Tahap Sebelumnya
-                      </option>
-                      <option value="NO_GO_ARCHIVE">Hentikan & Arsipkan</option>
-                    </select>
-
-                    {gateDecision === "REVISION_ROLLBACK" && (
-                      <select
-                        value={rollbackTarget}
-                        onChange={(e) => setRollbackTarget(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    {selectedStageNo < 7 ? (
+                      <button
+                        type="button"
+                        disabled={submitting || !allChecklistOk}
+                        onClick={async () => {
+                          const ok = await apiCall(
+                            `/api/projects/${project.id}/gate`,
+                            "POST",
+                            {
+                              stageNo: selectedStageNo,
+                              decision: "PASS_GO",
+                              notes: `Seluruh syarat Tahap ${selectedStageNo} terpenuhi, lanjut ke Tahap ${selectedStageNo + 1}.`,
+                            },
+                            `Berhasil lanjut ke Tahap ${selectedStageNo + 1}.`
+                          );
+                          if (ok) setGateNotes("");
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1D63ED] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#154BB8] disabled:opacity-50"
                       >
-                        {selectedStageNo === 6 ? (
-                          <>
-                            <option value={5}>Tahap 5 — Perbaikan Prototipe</option>
-                            <option value={4}>Tahap 4 — Revisi Harga/Strategi</option>
-                          </>
-                        ) : (
-                          Array.from({ length: selectedStageNo }, (_, i) => i + 1).map((n) => (
-                            <option key={n} value={n}>
-                              Tahap {n}
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    )}
-
-                    <textarea
-                      value={gateNotes}
-                      onChange={(e) => setGateNotes(e.target.value)}
-                      placeholder="Catatan keputusan..."
-                      rows={2}
-                      className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                    />
+                        <CheckCircle2 className="h-4 w-4 text-[#F2C200]" />
+                        <span>Lanjutkan ke Tahap {selectedStageNo + 1}</span>
+                      </button>
+                    ) : project.status === "LAUNCHED" ? (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={async () => {
+                          await apiCall(
+                            `/api/projects/${project.id}/gate`,
+                            "POST",
+                            {
+                              stageNo: 7,
+                              decision: "CLOSE_PROJECT",
+                              notes: "Produk telah dirilis dan proyek diselesaikan.",
+                            },
+                            "Proyek berhasil ditutup & selesai."
+                          );
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#15803D] px-4 py-2.5 text-xs font-extrabold text-white"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Tutup Proyek (Selesai)</span>
+                      </button>
+                    ) : null}
 
                     <button
                       type="button"
-                      disabled={
-                        submitting ||
-                        !gateNotes ||
-                        (gateDecision === "PASS_GO" && !allChecklistOk)
-                      }
-                      onClick={async () => {
-                        const ok = await apiCall(
-                          `/api/projects/${project.id}/gate`,
-                          "POST",
-                          {
-                            stageNo: selectedStageNo,
-                            decision: gateDecision,
-                            rollbackToStage:
-                              gateDecision === "REVISION_ROLLBACK" ? rollbackTarget : undefined,
-                            notes: gateNotes,
-                          },
-                          `Keputusan Gate ${selectedStageNo} tersimpan.`
-                        );
-                        if (ok) setGateNotes("");
-                      }}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1D63ED] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#154BB8] disabled:opacity-50"
+                      onClick={() => setShowGateAdvanced((prev) => !prev)}
+                      className="w-full text-center text-[11px] font-medium text-[#64748B] hover:text-[#1D63ED]"
                     >
-                      {gateDecision === "PASS_GO" && <CheckCircle2 className="h-4 w-4 text-[#F2C200]" />}
-                      {gateDecision === "REVISION_ROLLBACK" && <RotateCcw className="h-4 w-4" />}
-                      {gateDecision === "HOLD" && <PauseCircle className="h-4 w-4" />}
-                      {gateDecision === "NO_GO_ARCHIVE" && <Archive className="h-4 w-4" />}
-                      Tetapkan Keputusan
+                      {showGateAdvanced ? "Sembunyikan Opsi Lain" : "Opsi Lain (Revisi / Tunda / Arsip)"}
                     </button>
+
+                    {showGateAdvanced && (
+                      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                        <select
+                          value={gateDecision === "PASS_GO" ? "REVISION_ROLLBACK" : gateDecision}
+                          onChange={(e) =>
+                            setGateDecision(
+                              e.target.value as
+                                | "HOLD"
+                                | "REVISION_ROLLBACK"
+                                | "NO_GO_ARCHIVE"
+                            )
+                          }
+                          className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold"
+                        >
+                          <option value="REVISION_ROLLBACK">
+                            Revisi / Kembali ke Tahap Sebelumnya
+                          </option>
+                          <option value="HOLD">Tunda Sementara</option>
+                          <option value="NO_GO_ARCHIVE">Hentikan & Arsipkan</option>
+                        </select>
+
+                        {(gateDecision === "REVISION_ROLLBACK" || gateDecision === "PASS_GO") && (
+                          <select
+                            value={rollbackTarget}
+                            onChange={(e) => setRollbackTarget(Number(e.target.value))}
+                            className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                          >
+                            {selectedStageNo === 6 ? (
+                              <>
+                                <option value={5}>Tahap 5 — Perbaikan Prototipe</option>
+                                <option value={4}>Tahap 4 — Revisi Harga/Strategi</option>
+                              </>
+                            ) : (
+                              Array.from({ length: selectedStageNo }, (_, i) => i + 1).map((n) => (
+                                <option key={n} value={n}>
+                                  Tahap {n}
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        )}
+
+                        <textarea
+                          value={gateNotes}
+                          onChange={(e) => setGateNotes(e.target.value)}
+                          placeholder="Catatan revisi / alasan..."
+                          rows={2}
+                          className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                        />
+
+                        <button
+                          type="button"
+                          disabled={submitting || !gateNotes}
+                          onClick={async () => {
+                            const action = gateDecision === "PASS_GO" ? "REVISION_ROLLBACK" : gateDecision;
+                            const ok = await apiCall(
+                              `/api/projects/${project.id}/gate`,
+                              "POST",
+                              {
+                                stageNo: selectedStageNo,
+                                decision: action,
+                                rollbackToStage:
+                                  action === "REVISION_ROLLBACK" ? rollbackTarget : undefined,
+                                notes: gateNotes,
+                              },
+                              `Status Tahap ${selectedStageNo} diperbarui.`
+                            );
+                            if (ok) {
+                              setGateNotes("");
+                              setShowGateAdvanced(false);
+                            }
+                          }}
+                          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#475569] px-4 py-2 text-xs font-bold text-white hover:bg-[#334155] disabled:opacity-50"
+                        >
+                          {gateDecision === "HOLD" ? (
+                            <PauseCircle className="h-3.5 w-3.5" />
+                          ) : gateDecision === "NO_GO_ARCHIVE" ? (
+                            <Archive className="h-3.5 w-3.5" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
+                          <span>Simpan Status</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-3 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">
