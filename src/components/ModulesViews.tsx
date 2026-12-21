@@ -363,28 +363,37 @@ export function RoleDashboardView({
                       : "border border-[#E2E8F0] bg-[#F4F7FC] text-[#1E293B] hover:border-[#1D63ED]/40 hover:bg-[#EFF6FF]"
                   }`}
                 >
-                  <div
-                    className={`text-[10px] font-semibold uppercase tracking-wider ${
-                      isFeatured ? "text-white/75" : "text-[#64748B]"
-                    }`}
-                  >
-                    KOLABORATOR
-                  </div>
-                  <div className="mt-2 flex -space-x-2">
-                    {avatars.map((av, aIdx) => (
-                      <span
-                        key={av}
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[10px] font-bold ${
-                          isFeatured
-                            ? "border-[#1D63ED] bg-white text-[#1D63ED]"
-                            : aIdx % 2 === 0
-                              ? "border-white bg-[#1D63ED] text-white"
-                              : "border-white bg-[#E2E8F0] text-[#334155]"
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div
+                        className={`text-[10px] font-semibold uppercase tracking-wider ${
+                          isFeatured ? "text-white/75" : "text-[#64748B]"
                         }`}
                       >
-                        {av}
-                      </span>
-                    ))}
+                        KOLABORATOR
+                      </div>
+                      <div className="mt-2 flex -space-x-2">
+                        {avatars.map((av, aIdx) => (
+                          <span
+                            key={av}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[10px] font-bold ${
+                              isFeatured
+                                ? "border-[#1D63ED] bg-white text-[#1D63ED]"
+                                : aIdx % 2 === 0
+                                  ? "border-white bg-[#1D63ED] text-white"
+                                  : "border-white bg-[#E2E8F0] text-[#334155]"
+                            }`}
+                          >
+                            {av}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <img
+                      src={getVisualAsset(p.title, "product")}
+                      alt={p.title}
+                      className="h-11 w-11 shrink-0 rounded-xl border-2 border-white/80 object-cover shadow-xs"
+                    />
                   </div>
                   <div
                     className={`mt-4 text-[10px] font-semibold uppercase tracking-wider ${
@@ -1002,36 +1011,69 @@ export function ProjectsListView({
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((p) => (
-          <div
-            key={p.id}
-            onClick={() => onSelectProject(p.id)}
-            className="cursor-pointer rounded-2xl border border-[#E2E8F0] bg-white p-4 transition hover:border-[#1D63ED]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-num rounded bg-[#1D63ED] px-2 py-0.5 text-[11px] font-bold text-white">
-                {p.projectCode}
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  p.status === "LAUNCHED"
-                    ? "bg-[#DCFCE7] text-[#15803D]"
-                    : p.status === "ARCHIVED"
-                      ? "bg-[#FEE2E2] text-[#B91C1C]"
-                      : "bg-[#EFF6FF] text-[#1D63ED]"
-                }`}
-              >
-                {p.status} · T{p.currentStageNo}/7
-              </span>
+        {filtered.map((p) => {
+          const ownerLabel = p.owner?.umkmProfile?.businessName || p.owner?.fullName || "UMKM";
+          const pctStage = Math.round(((p.currentStageNo || 1) / 7) * 100);
+          return (
+            <div
+              key={p.id}
+              onClick={() => onSelectProject(p.id)}
+              className="group cursor-pointer overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#1D63ED]"
+            >
+              <div className="relative h-44 w-full overflow-hidden bg-[#F8FAFC]">
+                <img
+                  src={getVisualAsset(p.title, "product")}
+                  alt={p.title}
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                <span className="font-mono-num absolute left-3 top-3 rounded-full bg-[#1D63ED] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                  {p.projectCode}
+                </span>
+                <span
+                  className={`absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-xs ${
+                    p.status === "LAUNCHED"
+                      ? "bg-[#DCFCE7] text-[#15803D]"
+                      : p.status === "ARCHIVED"
+                        ? "bg-[#FEE2E2] text-[#B91C1C]"
+                        : "bg-white/95 text-[#1D63ED]"
+                  }`}
+                >
+                  {p.status} · T{p.currentStageNo}/7
+                </span>
+              </div>
+
+              <div className="p-4">
+                <h3 className="line-clamp-1 text-sm font-bold text-[#0F172A] sm:text-base">
+                  {p.title}
+                </h3>
+                <p className="mt-1 line-clamp-2 text-xs text-[#64748B]">{p.description}</p>
+
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[#64748B]">
+                    <span>Progres Tahap</span>
+                    <span className="font-mono-num text-[#1D63ED]">{p.currentStageNo}/7</span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+                    <div
+                      className="h-full rounded-full bg-[#1D63ED]"
+                      style={{ width: `${pctStage}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-2.5 text-[11px] text-[#64748B]">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFF6FF] text-[10px] font-bold text-[#1D63ED]">
+                      {getInitials(ownerLabel)}
+                    </span>
+                    <span className="truncate font-medium">{ownerLabel}</span>
+                  </div>
+                  <span className="shrink-0 font-bold text-[#1D63ED]">Buka →</span>
+                </div>
+              </div>
             </div>
-            <h3 className="mt-2.5 text-sm font-bold text-[#0F172A] sm:text-base">{p.title}</h3>
-            <p className="mt-1 line-clamp-2 text-xs text-[#64748B]">{p.description}</p>
-            <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#64748B]">
-              <span>{p.owner?.umkmProfile?.businessName || p.owner?.fullName}</span>
-              <span className="font-bold text-[#1D63ED]">Buka →</span>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
