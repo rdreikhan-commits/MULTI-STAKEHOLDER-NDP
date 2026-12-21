@@ -60,7 +60,7 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [user, setUser] = useState<any>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  const [authTab, setAuthTab] = useState<"login" | "register" | "otp">("login");
+  const [authTab, setAuthTab] = useState<"login" | "register">("login");
 
   const [loginEmail, setLoginEmail] = useState("umkm@demo.id");
   const [loginPass, setLoginPass] = useState("Demo1234!");
@@ -70,9 +70,6 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
   const [regPass, setRegPass] = useState("");
   const [regOrg, setRegOrg] = useState("");
   const [regDocNo, setRegDocNo] = useState("");
-  const [otpEmail, setOtpEmail] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
 
   const [activeNav, setActiveNav] = useState<NavKey>("home");
   const [ideasSubTab, setIdeasSubTab] = useState<"ideas" | "surveys">("ideas");
@@ -155,8 +152,25 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
       <div className="grid min-h-screen grid-cols-1 bg-[#F4F7FC] lg:grid-cols-12">
         <div className="flex flex-col justify-between bg-gradient-to-br from-[#1D63ED] via-[#154BB8] to-[#0B193C] p-6 text-white sm:p-10 lg:col-span-6 lg:p-12">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1 text-xs font-medium backdrop-blur-sm">
-              SIM-NPD UMKM
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 p-1.5 backdrop-blur-sm">
+                <img
+                  src="/uii-logo.svg"
+                  alt="Logo Universitas Islam Indonesia"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#F2C200]">
+                  Universitas Islam Indonesia
+                </div>
+                <div className="text-xs font-medium text-white/90">
+                  Program Doktor Rekayasa Industri · FTI UII
+                </div>
+                <div className="mt-1 inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                  SIM-NPD UMKM
+                </div>
+              </div>
             </div>
             <h1 className="mt-6 text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
               Platform Kolaborasi Produk Baru UMKM
@@ -168,9 +182,9 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
           </div>
 
           {demoMode && (
-            <div className="mt-8 rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-md">
+            <div className="mt-8 hidden rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-md lg:block">
               <div className="text-xs font-semibold text-white/90">
-                Masuk Cepat Demo (Password: Demo1234!)
+                Shortcut Demo 5 Peran (1 Klik Masuk · Sandi: Demo1234!)
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {OFFICIAL_ROLES.map((r) => (
@@ -193,16 +207,31 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
 
         <div className="flex items-center justify-center p-6 lg:col-span-6 lg:p-12">
           <div className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+            <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#F8FAFC] px-3.5 py-2.5">
+              <img
+                src="/uii-logo.svg"
+                alt="Logo UII"
+                className="h-9 w-9 shrink-0 object-contain"
+              />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-[#063063]">
+                  Universitas Islam Indonesia
+                </div>
+                <div className="truncate text-[11px] text-[#64748B]">
+                  SIM-NPD UMKM · Kolaborasi 5 Stakeholder
+                </div>
+              </div>
+            </div>
+
             <div className="flex gap-2 border-b border-[#E2E8F0] pb-3">
               {[
                 { id: "login", label: "Masuk" },
                 { id: "register", label: "Daftar" },
-                { id: "otp", label: "OTP" },
               ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setAuthTab(t.id as "login" | "register" | "otp")}
+                  onClick={() => setAuthTab(t.id as "login" | "register")}
                   className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                     authTab === t.id
                       ? "bg-[#1D63ED] text-white"
@@ -269,6 +298,31 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                 >
                   Masuk
                 </button>
+
+                {demoMode && (
+                  <div className="border-t border-[#E2E8F0] pt-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[#475569]">
+                        Shortcut Demo (1 Klik Masuk)
+                      </span>
+                      <span className="font-mono-num text-[10px] text-[#94A3B8]">
+                        Demo1234!
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {OFFICIAL_ROLES.map((r) => (
+                        <button
+                          key={r.code}
+                          type="button"
+                          onClick={() => handleDemoSwitch(r.demoEmail)}
+                          className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1.5 text-[11px] font-semibold text-[#1D63ED] transition hover:bg-[#1D63ED] hover:text-white"
+                        >
+                          {r.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </form>
             )}
 
@@ -293,11 +347,8 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                   const json = await res.json();
                   if (!res.ok) return notify(json.error, "error");
                   notify(json.message, "success");
-                  if (json.requiresOtp) {
-                    setOtpEmail(regEmail);
-                    setDemoOtpHint(json.demoOtpCode);
-                    setAuthTab("otp");
-                  }
+                  setLoginEmail(regEmail);
+                  setAuthTab("login");
                 }}
                 className="mt-5 space-y-3"
               >
@@ -357,51 +408,7 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
               </form>
             )}
 
-            {authTab === "otp" && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await fetch("/api/auth/verify-otp", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email: otpEmail, otpCode }),
-                  });
-                  const json = await res.json();
-                  if (!res.ok) return notify(json.error, "error");
-                  notify(json.message, "success");
-                  setAuthTab("login");
-                }}
-                className="mt-5 space-y-3"
-              >
-                <h2 className="text-lg font-semibold text-[#0F172A]">Verifikasi OTP</h2>
-                {demoOtpHint && (
-                  <div className="rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1D63ED]">
-                    Kode OTP: <strong className="font-mono-num">{demoOtpHint}</strong>
-                  </div>
-                )}
-                <input
-                  required
-                  type="email"
-                  value={otpEmail}
-                  onChange={(e) => setOtpEmail(e.target.value)}
-                  placeholder="Email"
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
-                />
-                <input
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="Kode OTP"
-                  className="font-mono-num w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-full bg-[#1D63ED] py-2.5 text-xs font-semibold text-white"
-                >
-                  Verifikasi
-                </button>
-              </form>
-            )}
+
           </div>
         </div>
       </div>
@@ -471,12 +478,19 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
           </button>
 
           <div className="flex items-center gap-2.5 lg:w-52">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#1D63ED] text-xs font-bold text-white shadow-xs">
-              N
+            <img
+              src="/uii-logo.svg"
+              alt="Logo UII"
+              className="h-8 w-8 shrink-0 object-contain"
+            />
+            <div className="leading-tight">
+              <div className="text-sm font-bold tracking-tight text-[#1E293B]">
+                SIM-NPD
+              </div>
+              <div className="text-[10px] font-medium text-[#64748B]">
+                UII Yogyakarta
+              </div>
             </div>
-            <span className="text-base font-semibold tracking-tight text-[#1E293B]">
-              SIM-NPD
-            </span>
           </div>
 
           {/* Centered Pill Search Bar */}

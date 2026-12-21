@@ -13,7 +13,7 @@ const ALLOWED_DEMO_EMAILS = [
 ];
 
 export async function POST(req: Request) {
-  if (process.env.DEMO_MODE !== "true") {
+  if (process.env.DEMO_MODE === "false") {
     return NextResponse.json({ error: "Mode Demo Sidang tidak diaktifkan." }, { status: 403 });
   }
   try {

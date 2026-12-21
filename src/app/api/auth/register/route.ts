@@ -45,7 +45,6 @@ export async function POST(req: Request) {
     }
 
     const isKonsumen = roleCode === "ROLE_KONSUMEN";
-    const otpCode = isKonsumen ? String(Math.floor(100000 + Math.random() * 900000)) : null;
 
     const user = await prisma.user.create({
       data: {
@@ -54,8 +53,9 @@ export async function POST(req: Request) {
         passwordHash: await hashPassword(String(password)),
         fullName: String(fullName),
         phone: phone ? String(phone) : null,
-        status: "PENDING_VERIFICATION",
-        otpCode,
+        status: isKonsumen ? "ACTIVE" : "PENDING_VERIFICATION",
+        otpCode: null,
+        otpVerifiedAt: isKonsumen ? new Date() : null,
       },
     });
 
@@ -114,11 +114,10 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         message: isKonsumen
-          ? "Registrasi berhasil. Masukkan kode OTP simulasi untuk aktivasi akun."
+          ? "Registrasi berhasil. Akun Konsumen langsung aktif dan siap masuk."
           : "Registrasi berhasil. Akun Anda masuk antrean verifikasi legalitas oleh Pemerintah [Adm].",
         userId: user.id,
-        requiresOtp: isKonsumen,
-        demoOtpCode: isKonsumen ? otpCode : undefined,
+        requiresOtp: false,
       },
       { status: 201 }
     );
