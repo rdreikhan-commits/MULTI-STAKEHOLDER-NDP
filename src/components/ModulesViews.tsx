@@ -31,6 +31,7 @@ import {
   X,
   Clock,
   Leaf,
+  ChevronDown,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -54,6 +55,58 @@ interface CurrentUser {
   fullName: string;
   roleCode: RoleCode;
   isPlatformAdmin: boolean;
+}
+
+function DropdownNav<T extends string>({
+  prefix,
+  value,
+  options,
+  onChange,
+}: {
+  prefix: string;
+  value: T;
+  options: { id: T; label: string }[];
+  onChange: (id: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const currentLabel = options.find((o) => o.id === value)?.label || options[0]?.label || "";
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center gap-2 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-xs transition hover:border-[#1D63ED] hover:bg-white"
+      >
+        <span className="text-[#64748B]">{prefix}:</span>
+        <span className="font-bold text-[#1D63ED]">{currentLabel}</span>
+        <ChevronDown
+          className={`h-4 w-4 text-[#1D63ED] transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-30 mt-2 w-60 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-xl">
+          {options.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                onChange(opt.id);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs font-medium transition ${
+                value === opt.id
+                  ? "bg-[#EFF6FF] font-bold text-[#1D63ED]"
+                  : "text-[#334155] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <span>{opt.label}</span>
+              {value === opt.id && <CheckCircle2 className="h-3.5 w-3.5 text-[#1D63ED]" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 type NotifyFn = (msg: string, type?: "success" | "error") => void;
@@ -2466,59 +2519,28 @@ export function AnalyticsAndMceView({
     { dim: "Pasar", score: macroSummary.avgDimensions.marketAcceptance },
   ];
 
+  const analitikTabs: { id: "macro" | "eval" | "mce" | "model"; label: string }[] = [
+    ...(canViewMacro ? [{ id: "macro" as const, label: "Ringkasan Ekosistem" }] : []),
+    ...(canEditNpdPerf ? [{ id: "eval" as const, label: "Evaluasi Kinerja Proyek" }] : []),
+    { id: "mce", label: "Survei Kolaborasi (MCE)" },
+    ...(canViewMacro ? [{ id: "model" as const, label: "Referensi Model Riset" }] : []),
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {canViewMacro && (
-            <button
-              type="button"
-              onClick={() => setTab("macro")}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-                tab === "macro" ? "bg-[#1D63ED] text-white" : "bg-white text-[#475569] border border-[#E2E8F0]"
-              }`}
-            >
-              Ringkasan Ekosistem
-            </button>
-          )}
-          {canEditNpdPerf && (
-            <button
-              type="button"
-              onClick={() => setTab("eval")}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-                tab === "eval" ? "bg-[#1D63ED] text-white" : "bg-white text-[#475569] border border-[#E2E8F0]"
-              }`}
-            >
-              Evaluasi Kinerja Proyek
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setTab("mce")}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-              tab === "mce" ? "bg-[#1D63ED] text-white" : "bg-white text-[#475569] border border-[#E2E8F0]"
-            }`}
-          >
-            Survei Kolaborasi (MCE)
-          </button>
-          {canViewMacro && (
-            <button
-              type="button"
-              onClick={() => setTab("model")}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-                tab === "model" ? "bg-[#1D63ED] text-white" : "bg-white text-[#475569] border border-[#E2E8F0]"
-              }`}
-            >
-              Referensi Model Riset
-            </button>
-          )}
-        </div>
+        <DropdownNav
+          prefix="Menu Analitik"
+          value={tab}
+          options={analitikTabs}
+          onChange={setTab}
+        />
 
         {(canViewMacro || canEditNpdPerf) && (
           <button
             type="button"
             onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-bold text-[#1D63ED]"
+            className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-bold text-[#1D63ED] hover:bg-[#F8FAFC]"
           >
             <Printer className="h-4 w-4" /> Cetak PDF
           </button>
@@ -2935,29 +2957,21 @@ export function GovAdminView({
 
   const pendingUsers = users.filter((u) => u.status === "PENDING_VERIFICATION");
 
+  const govTabs: { id: "verify" | "master" | "broadcast" | "audit"; label: string }[] = [
+    { id: "verify", label: `Verifikasi (${pendingUsers.length})` },
+    { id: "master", label: "Peran & Master Data" },
+    { id: "broadcast", label: "Broadcast" },
+    { id: "audit", label: `Audit Log (${alertCount} Alert)` },
+  ];
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: "verify", label: `Verifikasi (${pendingUsers.length})` },
-          { id: "master", label: "Peran & Master Data" },
-          { id: "broadcast", label: "Broadcast" },
-          { id: "audit", label: `Audit Log (${alertCount} Alert)` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setSection(tab.id as "verify" | "master" | "broadcast" | "audit")}
-            className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-              section === tab.id
-                ? "bg-[#1D63ED] text-white"
-                : "border border-[#E2E8F0] bg-white text-[#1D63ED]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <DropdownNav
+        prefix="Tata Kelola [Adm]"
+        value={section}
+        options={govTabs}
+        onChange={setSection}
+      />
 
       {section === "verify" && (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">

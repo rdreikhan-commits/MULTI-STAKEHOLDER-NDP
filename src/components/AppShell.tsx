@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Plus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
 } from "lucide-react";
 import { OFFICIAL_ROLES, type RoleCode } from "@/lib/constants";
 import { ProjectWorkspace } from "./ProjectWorkspace";
@@ -86,6 +89,9 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
     description: string;
   } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [openSidebarGroup, setOpenSidebarGroup] = useState<string | null>("partners_catalog");
+  const [openHeaderDropdown, setOpenHeaderDropdown] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -479,8 +485,22 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className="rounded-xl p-2 text-[#475569] hover:bg-[#F1F5F9] lg:hidden"
+            title="Buka Menu"
           >
             <Menu className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            className="hidden rounded-xl p-2 text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#1D63ED] lg:inline-flex"
+            title={sidebarOpen ? "Sembunyikan Sidebar Kiri" : "Tampilkan Sidebar Kiri"}
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-5 w-5" />
+            ) : (
+              <PanelLeftOpen className="h-5 w-5" />
+            )}
           </button>
 
           <div className="flex items-center gap-2.5 lg:w-52">
@@ -607,17 +627,32 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
       </header>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
-        {/* Google Drive-Style Curved Cobalt Blue Sidebar */}
+        {/* Google Drive-Style Curved Cobalt Blue Sidebar (Hideable on Desktop & Mobile) */}
         <aside
-          className={`no-print fixed inset-y-0 left-0 z-40 flex w-60 flex-col justify-between bg-[#1D63ED] px-4 py-6 text-white transition-transform lg:static lg:translate-x-0 lg:rounded-tr-[28px] ${
+          className={`no-print fixed inset-y-0 left-0 z-40 flex w-60 flex-col justify-between bg-[#1D63ED] px-4 py-6 text-white transition-all duration-200 lg:static lg:rounded-tr-[28px] ${
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+          } ${sidebarOpen ? "lg:translate-x-0" : "lg:hidden"}`}
         >
           <div>
-            <div className="mb-4 flex items-center justify-between lg:hidden">
-              <span className="text-sm font-bold">SIM-NPD UMKM</span>
-              <button type="button" onClick={() => setMobileMenuOpen(false)}>
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-white/80">
+                Menu Navigasi
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-1 text-white/80 hover:bg-white/10 hover:text-white lg:hidden"
+                title="Tutup Menu"
+              >
                 <X className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="hidden rounded-lg p-1 text-white/80 hover:bg-white/10 hover:text-white lg:inline-flex"
+                title="Sembunyikan Sidebar"
+              >
+                <PanelLeftClose className="h-4 w-4" />
               </button>
             </div>
 
@@ -650,6 +685,100 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
             <nav className="space-y-1.5">
               {CORE_MENU.map((item) => {
                 const isActive = activeNav === item.key && !selectedProjectId;
+                const subItems: { id: string; label: string; navKey: NavKey; onPick: () => void }[] =
+                  item.key === "ideas_surveys"
+                    ? [
+                        {
+                          id: "ideas",
+                          label: "Bank Ide & Co-Creation",
+                          navKey: "ideas_surveys",
+                          onPick: () => setIdeasSubTab("ideas"),
+                        },
+                        {
+                          id: "surveys",
+                          label: "Survei & Uji Produk",
+                          navKey: "ideas_surveys",
+                          onPick: () => setIdeasSubTab("surveys"),
+                        },
+                      ]
+                    : item.key === "partners_catalog"
+                      ? [
+                          { id: "partners", label: "Direktori Mitra", navKey: "partners_catalog", onPick: () => setPartnersSubTab("partners") },
+                          { id: "materials", label: "Material", navKey: "partners_catalog", onPick: () => setPartnersSubTab("materials") },
+                          { id: "catalog", label: "Produk Rilis", navKey: "partners_catalog", onPick: () => setPartnersSubTab("catalog") },
+                          { id: "events", label: "Event", navKey: "partners_catalog", onPick: () => setPartnersSubTab("events") },
+                          { id: "forum", label: "Forum", navKey: "partners_catalog", onPick: () => setPartnersSubTab("forum") },
+                          { id: "policies", label: "Kebijakan & Insentif", navKey: "partners_catalog", onPick: () => setPartnersSubTab("policies") },
+                        ]
+                      : item.key === "impact_settings"
+                        ? [
+                            { id: "analytics", label: "Evaluasi & Dampak", navKey: "impact_settings", onPick: () => setImpactSubTab("analytics") },
+                            { id: "profile", label: "Profil & Notifikasi", navKey: "impact_settings", onPick: () => setImpactSubTab("profile") },
+                            ...(roleCode === "ROLE_PEMERINTAH"
+                              ? [{ id: "admin", label: "Tata Kelola Platform", navKey: "impact_settings" as NavKey, onPick: () => setImpactSubTab("admin") }]
+                              : []),
+                          ]
+                        : [];
+
+                if (subItems.length > 0) {
+                  const isOpen = openSidebarGroup === item.key;
+                  const activeSub =
+                    item.key === "ideas_surveys"
+                      ? ideasSubTab
+                      : item.key === "partners_catalog"
+                        ? partnersSubTab
+                        : impactSubTab;
+                  return (
+                    <div key={item.key} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenSidebarGroup((prev) => (prev === item.key ? null : item.key));
+                          navigateTo(item.key);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition ${
+                          isActive
+                            ? "bg-white/20 font-semibold text-white"
+                            : "text-white/80 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <span className="flex items-center gap-3">
+                          {item.icon}
+                          <span>{item.label}</span>
+                        </span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            isOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="ml-4 space-y-0.5 border-l border-white/20 pl-3">
+                          {subItems.map((sub) => (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedProjectId(null);
+                                setActiveNav(sub.navKey);
+                                sub.onPick();
+                                setMobileMenuOpen(false);
+                              }}
+                              className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] transition ${
+                                isActive && activeSub === sub.id
+                                  ? "bg-white font-semibold text-[#1D63ED]"
+                                  : "text-white/75 hover:bg-white/10 hover:text-white"
+                              }`}
+                            >
+                              {sub.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
                   <button
                     key={item.key}
@@ -700,8 +829,12 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
           </div>
         )}
 
-        {/* Main Workspace Canvas */}
-        <main className="mx-auto w-full max-w-6xl flex-1 bg-white p-4 sm:p-6 lg:px-8">
+        {/* Main Workspace Canvas (expands cleanly when sidebar is hidden) */}
+        <main
+          className={`mx-auto w-full flex-1 bg-white p-4 sm:p-6 lg:px-8 ${
+            sidebarOpen ? "max-w-6xl" : "max-w-7xl"
+          }`}
+        >
           {selectedProjectId ? (
             <ProjectWorkspace
               projectId={selectedProjectId}
@@ -732,201 +865,276 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                 />
               )}
 
-              {activeNav === "ideas_surveys" && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIdeasSubTab("ideas")}
-                      className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        ideasSubTab === "ideas"
-                          ? "bg-[#1D63ED] text-white"
-                          : "bg-[#F1F5F9] text-[#475569]"
-                      }`}
-                    >
-                      Bank Ide & Co-Creation
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIdeasSubTab("surveys")}
-                      className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        ideasSubTab === "surveys"
-                          ? "bg-[#1D63ED] text-white"
-                          : "bg-[#F1F5F9] text-[#475569]"
-                      }`}
-                    >
-                      Survei & Uji Produk
-                    </button>
-                  </div>
-                  {ideasSubTab === "ideas" ? (
-                    <IdeasBankView
-                      currentUser={currentUserObj}
-                      onNotify={notify}
-                      onSelectProject={setSelectedProjectId}
-                      onConvertIdeaToProject={(idea) => {
-                        setPrefillIdea(idea);
-                        setOpenCreateCounter((c) => c + 1);
-                        navigateTo("projects");
-                      }}
-                    />
-                  ) : (
-                    <SurveysView
-                      onNotify={notify}
-                      onSelectProject={setSelectedProjectId}
-                    />
-                  )}
-                </div>
-              )}
+              {activeNav === "ideas_surveys" && (() => {
+                const ideaTabs = [
+                  { id: "ideas", label: "Bank Ide & Co-Creation" },
+                  { id: "surveys", label: "Survei & Uji Produk" },
+                ] as const;
+                const activeIdeaLabel =
+                  ideaTabs.find((t) => t.id === ideasSubTab)?.label || "Bank Ide & Co-Creation";
+                const ddOpen = openHeaderDropdown === "ideas_surveys";
 
-              {activeNav === "partners_catalog" && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: "partners", label: "Direktori Mitra" },
-                      { id: "materials", label: "Material" },
-                      { id: "catalog", label: "Produk Rilis" },
-                      { id: "events", label: "Event" },
-                      { id: "forum", label: "Forum" },
-                      { id: "policies", label: "Kebijakan & Insentif" },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() =>
-                          setPartnersSubTab(
-                            t.id as
-                              | "partners"
-                              | "materials"
-                              | "catalog"
-                              | "events"
-                              | "forum"
-                              | "policies"
-                          )
-                        }
-                        className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                          partnersSubTab === t.id
-                            ? "bg-[#1D63ED] text-white"
-                            : "bg-[#F1F5F9] text-[#475569]"
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenHeaderDropdown(ddOpen ? null : "ideas_surveys")
+                          }
+                          className="inline-flex items-center gap-2 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-xs transition hover:border-[#1D63ED] hover:bg-white"
+                        >
+                          <span className="text-[#64748B]">Ide & Survei:</span>
+                          <span className="font-bold text-[#1D63ED]">{activeIdeaLabel}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 text-[#1D63ED] transition-transform ${
+                              ddOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
 
-                  {partnersSubTab === "partners" && (
-                    <PartnerMatchmakingView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {partnersSubTab === "materials" && (
-                    <MaterialsCatalogView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {partnersSubTab === "catalog" && (
-                    <ReleasedCatalogView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {partnersSubTab === "events" && (
-                    <EventsView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {partnersSubTab === "forum" && (
-                    <SupplyForumView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {partnersSubTab === "policies" && (
-                    <PoliciesIncentivesView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                </div>
-              )}
-
-              {activeNav === "impact_settings" && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setImpactSubTab("analytics")}
-                      className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        impactSubTab === "analytics"
-                          ? "bg-[#1D63ED] text-white"
-                          : "bg-[#F1F5F9] text-[#475569]"
-                      }`}
-                    >
-                      Evaluasi & Dampak
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setImpactSubTab("profile")}
-                      className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        impactSubTab === "profile"
-                          ? "bg-[#1D63ED] text-white"
-                          : "bg-[#F1F5F9] text-[#475569]"
-                      }`}
-                    >
-                      Profil & Notifikasi
-                    </button>
-                    {roleCode === "ROLE_PEMERINTAH" && (
-                      <button
-                        type="button"
-                        onClick={() => setImpactSubTab("admin")}
-                        className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                          impactSubTab === "admin"
-                            ? "bg-[#1D63ED] text-white"
-                            : "bg-[#F1F5F9] text-[#475569]"
-                        }`}
-                      >
-                        Tata Kelola Platform
-                      </button>
-                    )}
-                  </div>
-
-                  {impactSubTab === "analytics" && (
-                    <AnalyticsAndMceView currentUser={currentUserObj} onNotify={notify} />
-                  )}
-                  {impactSubTab === "admin" && roleCode === "ROLE_PEMERINTAH" && (
-                    <GovAdminView initialSection="verify" onNotify={notify} />
-                  )}
-                  {impactSubTab === "profile" && (
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                      <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                        <h2 className="text-base font-semibold text-[#0F172A]">Profil Akun</h2>
-                        <div className="mt-3 space-y-2 text-xs">
-                          <div>
-                            <strong>Nama:</strong> {user.fullName}
+                        {ddOpen && (
+                          <div className="absolute left-0 z-30 mt-2 w-60 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-xl">
+                            {ideaTabs.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => {
+                                  setIdeasSubTab(t.id);
+                                  setOpenHeaderDropdown(null);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs font-medium transition ${
+                                  ideasSubTab === t.id
+                                    ? "bg-[#EFF6FF] font-bold text-[#1D63ED]"
+                                    : "text-[#334155] hover:bg-[#F8FAFC]"
+                                }`}
+                              >
+                                <span>{t.label}</span>
+                                {ideasSubTab === t.id && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-[#1D63ED]" />
+                                )}
+                              </button>
+                            ))}
                           </div>
-                          <div>
-                            <strong>Email:</strong> {user.email}
-                          </div>
-                          <div>
-                            <strong>Peran:</strong> {user.role.name}
-                          </div>
-                          {user.umkmProfile && (
-                            <div className="mt-2 rounded-xl bg-white p-3">
-                              <div>Usaha: {user.umkmProfile.businessName}</div>
-                              <div>NIB: {user.umkmProfile.nibNumber}</div>
-                            </div>
-                          )}
-                          {user.stakeholderProfile && (
-                            <div className="mt-2 rounded-xl bg-white p-3">
-                              <div>Institusi: {user.stakeholderProfile.institutionName}</div>
-                              <div>
-                                {user.stakeholderProfile.identifierType}:{" "}
-                                {user.stakeholderProfile.identifierNumber}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                        <h2 className="text-base font-semibold text-[#0F172A]">Notifikasi</h2>
-                        <div className="mt-3 space-y-2">
-                          {notifications.map((n) => (
-                            <div key={n.id} className="rounded-xl bg-white p-3 text-xs">
-                              <div className="font-semibold text-[#1D63ED]">{n.title}</div>
-                              <p className="mt-0.5 text-[#475569]">{n.message}</p>
-                            </div>
-                          ))}
-                        </div>
+                        )}
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
+                    {ideasSubTab === "ideas" ? (
+                      <IdeasBankView
+                        currentUser={currentUserObj}
+                        onNotify={notify}
+                        onSelectProject={setSelectedProjectId}
+                        onConvertIdeaToProject={(idea) => {
+                          setPrefillIdea(idea);
+                          setOpenCreateCounter((c) => c + 1);
+                          navigateTo("projects");
+                        }}
+                      />
+                    ) : (
+                      <SurveysView
+                        onNotify={notify}
+                        onSelectProject={setSelectedProjectId}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+
+              {activeNav === "partners_catalog" && (() => {
+                const partnerTabs = [
+                  { id: "partners", label: "Direktori Mitra" },
+                  { id: "materials", label: "Material" },
+                  { id: "catalog", label: "Produk Rilis" },
+                  { id: "events", label: "Event" },
+                  { id: "forum", label: "Forum" },
+                  { id: "policies", label: "Kebijakan & Insentif" },
+                ] as const;
+                const activePartnerLabel =
+                  partnerTabs.find((t) => t.id === partnersSubTab)?.label || "Direktori Mitra";
+                const ddOpen = openHeaderDropdown === "partners_catalog";
+
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenHeaderDropdown(ddOpen ? null : "partners_catalog")
+                          }
+                          className="inline-flex items-center gap-2 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-xs transition hover:border-[#1D63ED] hover:bg-white"
+                        >
+                          <span className="text-[#64748B]">Mitra & Katalog:</span>
+                          <span className="font-bold text-[#1D63ED]">{activePartnerLabel}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 text-[#1D63ED] transition-transform ${
+                              ddOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {ddOpen && (
+                          <div className="absolute left-0 z-30 mt-2 w-56 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-xl">
+                            {partnerTabs.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => {
+                                  setPartnersSubTab(t.id);
+                                  setOpenHeaderDropdown(null);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs font-medium transition ${
+                                  partnersSubTab === t.id
+                                    ? "bg-[#EFF6FF] font-bold text-[#1D63ED]"
+                                    : "text-[#334155] hover:bg-[#F8FAFC]"
+                                }`}
+                              >
+                                <span>{t.label}</span>
+                                {partnersSubTab === t.id && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-[#1D63ED]" />
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {partnersSubTab === "partners" && (
+                      <PartnerMatchmakingView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {partnersSubTab === "materials" && (
+                      <MaterialsCatalogView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {partnersSubTab === "catalog" && (
+                      <ReleasedCatalogView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {partnersSubTab === "events" && (
+                      <EventsView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {partnersSubTab === "forum" && (
+                      <SupplyForumView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {partnersSubTab === "policies" && (
+                      <PoliciesIncentivesView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                  </div>
+                );
+              })()}
+
+              {activeNav === "impact_settings" && (() => {
+                const impactTabs: { id: "analytics" | "profile" | "admin"; label: string }[] = [
+                  { id: "analytics", label: "Evaluasi & Dampak" },
+                  { id: "profile", label: "Profil & Notifikasi" },
+                  ...(roleCode === "ROLE_PEMERINTAH"
+                    ? [{ id: "admin" as const, label: "Tata Kelola Platform" }]
+                    : []),
+                ];
+                const activeImpactLabel =
+                  impactTabs.find((t) => t.id === impactSubTab)?.label || "Evaluasi & Dampak";
+                const ddOpen = openHeaderDropdown === "impact_settings";
+
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenHeaderDropdown(ddOpen ? null : "impact_settings")
+                          }
+                          className="inline-flex items-center gap-2 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] shadow-xs transition hover:border-[#1D63ED] hover:bg-white"
+                        >
+                          <span className="text-[#64748B]">Dampak & Akun:</span>
+                          <span className="font-bold text-[#1D63ED]">{activeImpactLabel}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 text-[#1D63ED] transition-transform ${
+                              ddOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {ddOpen && (
+                          <div className="absolute left-0 z-30 mt-2 w-60 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-xl">
+                            {impactTabs.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => {
+                                  setImpactSubTab(t.id);
+                                  setOpenHeaderDropdown(null);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs font-medium transition ${
+                                  impactSubTab === t.id
+                                    ? "bg-[#EFF6FF] font-bold text-[#1D63ED]"
+                                    : "text-[#334155] hover:bg-[#F8FAFC]"
+                                }`}
+                              >
+                                <span>{t.label}</span>
+                                {impactSubTab === t.id && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-[#1D63ED]" />
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {impactSubTab === "analytics" && (
+                      <AnalyticsAndMceView currentUser={currentUserObj} onNotify={notify} />
+                    )}
+                    {impactSubTab === "admin" && roleCode === "ROLE_PEMERINTAH" && (
+                      <GovAdminView initialSection="verify" onNotify={notify} />
+                    )}
+                    {impactSubTab === "profile" && (
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+                          <h2 className="text-base font-semibold text-[#0F172A]">Profil Akun</h2>
+                          <div className="mt-3 space-y-2 text-xs">
+                            <div>
+                              <strong>Nama:</strong> {user.fullName}
+                            </div>
+                            <div>
+                              <strong>Email:</strong> {user.email}
+                            </div>
+                            <div>
+                              <strong>Peran:</strong> {user.role.name}
+                            </div>
+                            {user.umkmProfile && (
+                              <div className="mt-2 rounded-xl bg-white p-3">
+                                <div>Usaha: {user.umkmProfile.businessName}</div>
+                                <div>NIB: {user.umkmProfile.nibNumber}</div>
+                              </div>
+                            )}
+                            {user.stakeholderProfile && (
+                              <div className="mt-2 rounded-xl bg-white p-3">
+                                <div>Institusi: {user.stakeholderProfile.institutionName}</div>
+                                <div>
+                                  {user.stakeholderProfile.identifierType}:{" "}
+                                  {user.stakeholderProfile.identifierNumber}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
+                          <h2 className="text-base font-semibold text-[#0F172A]">Notifikasi</h2>
+                          <div className="mt-3 space-y-2">
+                            {notifications.map((n) => (
+                              <div key={n.id} className="rounded-xl bg-white p-3 text-xs">
+                                <div className="font-semibold text-[#1D63ED]">{n.title}</div>
+                                <p className="mt-0.5 text-[#475569]">{n.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           )}
         </main>
