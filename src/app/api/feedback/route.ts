@@ -27,6 +27,46 @@ export async function GET(req: Request) {
     orderBy: { createdAt: "desc" },
   });
 
+  const myHash = hashRespondentId(session.userId);
+  const myFeedbacks = await prisma.feedback.findMany({
+    where: {
+      respondentHash: myHash,
+      deletedAt: null,
+    },
+    select: {
+      projectId: true,
+      conceptTestId: true,
+      feedbackType: true,
+      answersJson: true,
+      rating: true,
+      convertedToBuy: true,
+      comment: true,
+      createdAt: true,
+    },
+  });
+
+  const mySubmittedConceptTestIds = Array.from(
+    new Set(
+      myFeedbacks
+        .filter((f) => f.conceptTestId && (f.feedbackType === "CONCEPT_RESPONSE" || f.feedbackType === "MARKET_RESPONSE"))
+        .map((f) => f.conceptTestId as string)
+    )
+  );
+  const mySubmittedMceProjectIds = Array.from(
+    new Set(
+      myFeedbacks
+        .filter((f) => f.projectId && f.feedbackType === "MCE_SURVEY")
+        .map((f) => f.projectId as string)
+    )
+  );
+  const myMceResponses = myFeedbacks
+    .filter((f) => f.projectId && f.feedbackType === "MCE_SURVEY")
+    .map((f) => ({
+      projectId: f.projectId as string,
+      answersJson: f.answersJson,
+      createdAt: f.createdAt,
+    }));
+
   // Also return open surveys (CONCEPT_TEST / MARKET_TEST)
   const openTests = await prisma.conceptTest.findMany({
     where: { status: "OPEN", isPublic: true },
@@ -54,6 +94,9 @@ export async function GET(req: Request) {
       createdAt: f.createdAt,
     })),
     openTests,
+    mySubmittedConceptTestIds,
+    mySubmittedMceProjectIds,
+    myMceResponses,
   });
 }
 
@@ -70,12 +113,52 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Jenis feedback tidak valid." }, { status: 400 });
     }
 
+    const respondentHash = hashRespondentId(session.userId);
+
+    // Kunci 1x pengiriman per user per proyek (MCE_SURVEY) atau per uji konsep/pasar (kecuali proyek/survei lainnya)
+    if (feedbackType === "MCE_SURVEY") {
+      if (!projectId) {
+        return NextResponse.json({ error: "Pilih proyek terlebih dahulu untuk survei MCE." }, { status: 400 });
+      }
+      const existingMce = await prisma.feedback.findFirst({
+        where: {
+          projectId: String(projectId),
+          feedbackType: "MCE_SURVEY",
+          respondentHash,
+          deletedAt: null,
+        },
+      });
+      if (existingMce) {
+        return NextResponse.json(
+          { error: "Survei MCE untuk proyek ini sudah dikirim dan terkunci. Silakan pilih proyek lainnya." },
+          { status: 409 }
+        );
+      }
+    }
+
+    if ((feedbackType === "CONCEPT_RESPONSE" || feedbackType === "MARKET_RESPONSE") && conceptTestId) {
+      const existingTest = await prisma.feedback.findFirst({
+        where: {
+          conceptTestId: String(conceptTestId),
+          feedbackType,
+          respondentHash,
+          deletedAt: null,
+        },
+      });
+      if (existingTest) {
+        return NextResponse.json(
+          { error: "Anda sudah mengisi survei ini dan respons sudah terkunci." },
+          { status: 409 }
+        );
+      }
+    }
+
     const fb = await prisma.feedback.create({
       data: {
         projectId: projectId || null,
         conceptTestId: conceptTestId || null,
         feedbackType,
-        respondentHash: hashRespondentId(session.userId),
+        respondentHash,
         respondentRole: session.roleCode,
         rating: rating ? Number(rating) : null,
         convertedToBuy: convertedToBuy !== undefined ? Boolean(convertedToBuy) : null,

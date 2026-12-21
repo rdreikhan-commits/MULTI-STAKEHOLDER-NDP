@@ -46,7 +46,8 @@ export async function POST(req: Request) {
   if (errorResponse || !session) return errorResponse!;
 
   try {
-    const { title, description, sector, targetReleaseDate, initialBudget, status } = await req.json();
+    const { title, description, sector, targetReleaseDate, initialBudget, status, sourceIdeaId } =
+      await req.json();
     if (!title || !description || !sector) {
       return NextResponse.json({ error: "Judul, deskripsi, dan sektor proyek wajib diisi." }, { status: 400 });
     }
@@ -79,6 +80,13 @@ export async function POST(req: Request) {
       },
       include: { stages: true },
     });
+
+    if (sourceIdeaId) {
+      await prisma.idea.updateMany({
+        where: { id: String(sourceIdeaId), deletedAt: null },
+        data: { projectId: project.id, status: "SELECTED" },
+      });
+    }
 
     await logAudit({
       actorId: session.userId,

@@ -21,6 +21,16 @@ import {
   Star,
   ArrowRight,
   FolderKanban,
+  Lock,
+  MapPin,
+  Mail,
+  Phone,
+  LayoutGrid,
+  List,
+  Eye,
+  X,
+  Clock,
+  Leaf,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -47,6 +57,60 @@ interface CurrentUser {
 }
 
 type NotifyFn = (msg: string, type?: "success" | "error") => void;
+
+function getVisualAsset(text: string, fallback: "material" | "product" = "product") {
+  const q = (text || "").toLowerCase();
+  if (q.includes("jaket") || q.includes("jacket") || q.includes("touring")) {
+    return "/images/prod-jaket.jpg";
+  }
+  if (q.includes("dompet") || q.includes("wallet") || q.includes("rfid")) {
+    return "/images/prod-dompet.jpg";
+  }
+  if (q.includes("tas") || q.includes("selempang") || q.includes("bag")) {
+    return "/images/prod-tas.jpg";
+  }
+  if (
+    fallback === "material" ||
+    q.includes("kulit") ||
+    q.includes("samak") ||
+    q.includes("benang") ||
+    q.includes("kancing") ||
+    q.includes("aksesoris")
+  ) {
+    return "/images/mat-kulit.jpg";
+  }
+  return "/images/prod-tas.jpg";
+}
+
+function getPartnerTheme(roleCode?: string) {
+  if (roleCode === "ROLE_AKADEMISI") {
+    return {
+      banner: "from-[#1D63ED] to-[#154BB8]",
+      avatarBg: "bg-[#EFF6FF] text-[#1D63ED]",
+      badge: "bg-[#EFF6FF] text-[#1D63ED]",
+      shortRole: "Akademisi",
+    };
+  }
+  if (roleCode === "ROLE_SUPPLIER") {
+    return {
+      banner: "from-[#0B4A96] to-[#063063]",
+      avatarBg: "bg-[#DCFCE7] text-[#15803D]",
+      badge: "bg-[#DCFCE7] text-[#15803D]",
+      shortRole: "Pemasok",
+    };
+  }
+  return {
+    banner: "from-[#063063] to-[#0B193C]",
+    avatarBg: "bg-[#FEF8D6] text-[#063063]",
+    badge: "bg-[#FEF8D6] text-[#063063]",
+    shortRole: "Pemerintah [Adm]",
+  };
+}
+
+function getInitials(name?: string) {
+  const parts = String(name || "M").trim().split(/\s+/);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "M";
+}
 
 // ============================================================================
 // 0. CLEAN ACTION-ORIENTED ROLE DASHBOARD (HOME)
@@ -418,6 +482,8 @@ export function PartnerMatchmakingView({
   const [myProjects, setMyProjects] = useState<any[]>([]);
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [targetProjectId, setTargetProjectId] = useState("");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [selectedPartner, setSelectedPartner] = useState<any | null>(null);
 
   useEffect(() => {
     const q = roleFilter === "ALL" ? "" : `?role=${roleFilter}`;
@@ -438,12 +504,29 @@ export function PartnerMatchmakingView({
     }
   }, [currentUser.roleCode]);
 
+  async function invitePartner(partner: { id: string; fullName: string }) {
+    if (!targetProjectId) return;
+    const res = await fetch(`/api/projects/${targetProjectId}/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: partner.id, raciCode: "R" }),
+    });
+    const json = await res.json();
+    if (!res.ok) return onNotify(json.error, "error");
+    onNotify(`Undangan dikirim ke ${partner.fullName}.`, "success");
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
-          Direktori Mitra Kolaborasi
-        </h2>
+        <div>
+          <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
+            Direktori Mitra Kolaborasi
+          </h2>
+          <p className="text-xs text-[#64748B]">
+            Profil terverifikasi Akademisi, Pemasok bahan baku, dan Pemerintah Daerah.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "ALL", label: "Semua" },
@@ -455,10 +538,10 @@ export function PartnerMatchmakingView({
               key={f.id}
               type="button"
               onClick={() => setRoleFilter(f.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 roleFilter === f.id
-                  ? "bg-[#1D63ED] text-white"
-                  : "border border-[#E2E8F0] bg-white text-[#475569]"
+                  ? "bg-[#1D63ED] text-white shadow-xs"
+                  : "border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]"
               }`}
             >
               {f.label}
@@ -468,12 +551,12 @@ export function PartnerMatchmakingView({
       </div>
 
       {currentUser.roleCode === "ROLE_UMKM" && myProjects.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
           <span className="font-bold text-[#1D63ED]">Undang ke proyek:</span>
           <select
             value={targetProjectId}
             onChange={(e) => setTargetProjectId(e.target.value)}
-            className="rounded-lg border border-[#E2E8F0] px-3 py-1.5"
+            className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 font-medium"
           >
             {myProjects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -484,52 +567,220 @@ export function PartnerMatchmakingView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {partners.map((pt) => (
-          <div key={pt.id} className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs">
-            <div>
-              <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D63ED]">
-                {pt.role.name}
-              </span>
-              <div className="mt-2 text-sm font-bold text-[#0F172A]">{pt.fullName}</div>
-              <div className="mt-0.5 font-medium text-[#154BB8]">
-                {pt.stakeholderProfile?.institutionName}
-              </div>
-              <p className="mt-1 text-[#64748B]">
-                {pt.stakeholderProfile?.expertiseOrCategory}
-              </p>
-              {pt.rawMaterials?.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {pt.rawMaterials.map((m: { id: string; name: string }) => (
-                    <span key={m.id} className="rounded bg-[#F8FAFC] px-2 py-0.5 text-[10px] text-[#475569]">
-                      {m.name}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {partners.map((pt) => {
+          const theme = getPartnerTheme(pt.role?.code);
+          const initials = getInitials(pt.fullName);
+          return (
+            <div
+              key={pt.id}
+              className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#1D63ED]"
+            >
+              <div>
+                {/* Gradient Banner & Verified Badge */}
+                <div className={`relative h-16 bg-gradient-to-r ${theme.banner} px-4 pt-3`}>
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#063063]">
+                      {theme.shortRole}
                     </span>
-                  ))}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+                      <ShieldCheck className="h-3 w-3 text-[#F2C200]" /> Terverifikasi
+                    </span>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            {currentUser.roleCode === "ROLE_UMKM" && targetProjectId && (
+                <div className="px-4 pb-4">
+                  {/* Overlapping Circular Avatar */}
+                  <div className="-mt-7 flex items-end justify-between">
+                    <div
+                      className={`flex h-14 w-14 items-center justify-center rounded-2xl border-4 border-white text-base font-extrabold shadow-sm ${theme.avatarBg}`}
+                    >
+                      {initials}
+                    </div>
+                    <span className="font-mono-num rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-semibold text-[#475569]">
+                      {pt._count?.projectMemberships || 0} proyek aktif
+                    </span>
+                  </div>
+
+                  <h3 className="mt-3 text-sm font-bold text-[#0F172A]">{pt.fullName}</h3>
+                  <div className="mt-0.5 text-xs font-semibold text-[#1D63ED]">
+                    {pt.stakeholderProfile?.institutionName || pt.role?.name}
+                  </div>
+                  {pt.stakeholderProfile?.districtRegency && (
+                    <div className="mt-1 flex items-center gap-1 text-[11px] text-[#64748B]">
+                      <MapPin className="h-3 w-3 shrink-0 text-[#94A3B8]" />
+                      <span>{pt.stakeholderProfile.districtRegency}</span>
+                    </div>
+                  )}
+
+                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#475569]">
+                    {pt.stakeholderProfile?.expertiseOrCategory || "Mitra ekosistem kolaborasi NPD UMKM"}
+                  </p>
+
+                  {pt.rawMaterials?.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {pt.rawMaterials.slice(0, 3).map((m: { id: string; name: string }) => (
+                        <span
+                          key={m.id}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-medium text-[#1D63ED]"
+                        >
+                          <Package className="h-2.5 w-2.5" /> {m.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex gap-2 border-t border-[#F1F5F9] bg-[#F8FAFC] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPartner(pt)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white py-2 text-xs font-semibold text-[#0F172A] transition hover:border-[#1D63ED] hover:text-[#1D63ED]"
+                >
+                  <Eye className="h-3.5 w-3.5" /> Lihat Profil
+                </button>
+                {currentUser.roleCode === "ROLE_UMKM" && targetProjectId && (
+                  <button
+                    type="button"
+                    onClick={() => invitePartner(pt)}
+                    className="flex-1 rounded-xl bg-[#1D63ED] py-2 text-xs font-bold text-white transition hover:bg-[#154BB8]"
+                  >
+                    Ajak Kolaborasi
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal Detail Profil Mitra */}
+      {selectedPartner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B193C]/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div
+              className={`relative bg-gradient-to-r ${getPartnerTheme(selectedPartner.role?.code).banner} px-6 py-5 text-white`}
+            >
               <button
                 type="button"
-                onClick={async () => {
-                  const res = await fetch(`/api/projects/${targetProjectId}/members`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ userId: pt.id, raciCode: "R" }),
-                  });
-                  const json = await res.json();
-                  if (!res.ok) return onNotify(json.error, "error");
-                  onNotify(`Undangan dikirim ke ${pt.fullName}.`, "success");
-                }}
-                className="mt-3 w-full rounded-xl bg-[#1D63ED] py-2 font-bold text-white hover:bg-[#154BB8]"
+                onClick={() => setSelectedPartner(null)}
+                className="absolute right-4 top-4 rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25"
               >
-                Ajak Kolaborasi
+                <X className="h-4 w-4" />
               </button>
-            )}
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-lg font-extrabold text-[#1D63ED]">
+                  {getInitials(selectedPartner.fullName)}
+                </div>
+                <div>
+                  <span className="rounded-full bg-[#F2C200] px-2.5 py-0.5 text-[10px] font-bold text-[#063063]">
+                    {selectedPartner.role?.name}
+                  </span>
+                  <h3 className="mt-1 text-base font-bold">{selectedPartner.fullName}</h3>
+                  <p className="text-xs text-white/85">
+                    {selectedPartner.stakeholderProfile?.institutionName}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4 p-6 text-xs">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-2xl bg-[#F8FAFC] p-3">
+                  <div className="text-[10px] font-semibold uppercase text-[#64748B]">Wilayah</div>
+                  <div className="mt-1 flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                    <MapPin className="h-3.5 w-3.5 text-[#1D63ED]" />
+                    <span>{selectedPartner.stakeholderProfile?.districtRegency || "Indonesia"}</span>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#F8FAFC] p-3">
+                  <div className="text-[10px] font-semibold uppercase text-[#64748B]">
+                    Identitas Legal ({selectedPartner.stakeholderProfile?.identifierType || "ID"})
+                  </div>
+                  <div className="font-mono-num mt-1 font-semibold text-[#0F172A]">
+                    {selectedPartner.stakeholderProfile?.identifierNumber || "Terverifikasi"}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#F8FAFC] p-3">
+                  <div className="text-[10px] font-semibold uppercase text-[#64748B]">Email</div>
+                  <div className="mt-1 flex items-center gap-1.5 truncate font-medium text-[#0F172A]">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#1D63ED]" />
+                    <span className="truncate">{selectedPartner.email}</span>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#F8FAFC] p-3">
+                  <div className="text-[10px] font-semibold uppercase text-[#64748B]">Kontak</div>
+                  <div className="font-mono-num mt-1 flex items-center gap-1.5 font-medium text-[#0F172A]">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#1D63ED]" />
+                    <span>{selectedPartner.phone || "Tersedia untuk proyek aktif"}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#E2E8F0] p-3.5">
+                <div className="text-[10px] font-semibold uppercase text-[#64748B]">
+                  Bidang Keahlian & Kapabilitas
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#0F172A]">
+                  {selectedPartner.stakeholderProfile?.expertiseOrCategory || "-"}
+                </p>
+              </div>
+
+              {selectedPartner.rawMaterials?.length > 0 && (
+                <div>
+                  <div className="mb-2 text-[10px] font-semibold uppercase text-[#64748B]">
+                    Pasokan Material ({selectedPartner.rawMaterials.length})
+                  </div>
+                  <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                    {selectedPartner.rawMaterials.map(
+                      (m: {
+                        id: string;
+                        name: string;
+                        unitPriceEst: number;
+                        unit: string;
+                        minOrderQty: number;
+                      }) => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2"
+                        >
+                          <span className="font-semibold text-[#0F172A]">{m.name}</span>
+                          <span className="font-mono-num font-bold text-[#1D63ED]">
+                            Rp {Number(m.unitPriceEst || 0).toLocaleString("id-ID")} / {m.unit}
+                          </span>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPartner(null)}
+                  className="rounded-full border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569]"
+                >
+                  Tutup
+                </button>
+                {currentUser.roleCode === "ROLE_UMKM" && targetProjectId && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await invitePartner(selectedPartner);
+                      setSelectedPartner(null);
+                    }}
+                    className="rounded-full bg-[#1D63ED] px-5 py-2 text-xs font-bold text-white"
+                  >
+                    Ajak Kolaborasi ke Proyek
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-        ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -540,21 +791,41 @@ export function PartnerMatchmakingView({
 export function ProjectsListView({
   currentUser,
   searchQuery = "",
+  openCreateCounter = 0,
+  prefillIdea = null,
+  onClearPrefill,
   onSelectProject,
   onNotify,
 }: {
   currentUser: CurrentUser;
   searchQuery?: string;
+  openCreateCounter?: number;
+  prefillIdea?: { id: string; title: string; description: string } | null;
+  onClearPrefill?: () => void;
   onSelectProject: (id: string) => void;
   onNotify: NotifyFn;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [projects, setProjects] = useState<any[]>([]);
-  const [showCreate, setShowCreate] = useState(false);
-  const [title, setTitle] = useState("");
-  const [desc, setDesc] = useState("");
+  const [showCreate, setShowCreate] = useState(openCreateCounter > 0 || Boolean(prefillIdea));
+  const [title, setTitle] = useState(prefillIdea?.title || "");
+  const [desc, setDesc] = useState(prefillIdea?.description || "");
   const [sector, setSector] = useState("Kerajinan Kulit & Fesyen");
   const [budget, setBudget] = useState("35000000");
+
+  useEffect(() => {
+    if (openCreateCounter > 0) {
+      setShowCreate(true);
+    }
+  }, [openCreateCounter]);
+
+  useEffect(() => {
+    if (prefillIdea) {
+      setShowCreate(true);
+      setTitle(prefillIdea.title);
+      setDesc(prefillIdea.description);
+    }
+  }, [prefillIdea]);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/projects");
@@ -583,26 +854,47 @@ export function ProjectsListView({
           <button
             type="button"
             onClick={() => setShowCreate(!showCreate)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white hover:bg-[#154BB8]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white hover:bg-[#154BB8]"
           >
-            <Plus className="h-4 w-4 text-[#F2C200]" /> Proyek Baru
+            <Plus className="h-4 w-4 text-[#F2C200]" /> {showCreate ? "Tutup Form" : "Proyek Baru"}
           </button>
         )}
       </div>
 
       {showCreate && currentUser.roleCode === "ROLE_UMKM" && (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+        <div className="rounded-3xl border border-[#DBEAFE] bg-[#F8FAFC] p-5 shadow-xs">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0F172A]">Buat Proyek NPD Baru (Mulai Tahap 1)</h3>
+              {prefillIdea && (
+                <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-3 py-0.5 text-[11px] font-semibold text-[#1D63ED]">
+                  <Lightbulb className="h-3 w-3 text-[#D9AC00]" />
+                  Dari Ide Bank Ide: {prefillIdea.title}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreate(false);
+                onClearPrefill?.();
+              }}
+              className="text-xs font-medium text-[#64748B] hover:text-[#0F172A]"
+            >
+              Batal
+            </button>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Nama produk baru..."
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm"
             />
             <select
               value={sector}
               onChange={(e) => setSector(e.target.value)}
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm"
             >
               <option value="Kerajinan Kulit & Fesyen">Kerajinan Kulit & Fesyen</option>
               <option value="Alas Kaki & Sepatu Kulit">Alas Kaki & Sepatu Kulit</option>
@@ -613,24 +905,30 @@ export function ProjectsListView({
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               placeholder="Anggaran awal (Rp)"
-              className="font-mono-num rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"
+              className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm"
             />
             <textarea
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="Deskripsi singkat produk..."
               rows={2}
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm sm:col-span-2"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm sm:col-span-2"
             />
           </div>
-          <div className="mt-3">
+          <div className="mt-3 flex gap-2">
             <button
               type="button"
               onClick={async () => {
                 const res = await fetch("/api/projects", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ title, description: desc, sector, initialBudget: budget }),
+                  body: JSON.stringify({
+                    title,
+                    description: desc,
+                    sector,
+                    initialBudget: budget,
+                    sourceIdeaId: prefillIdea?.id,
+                  }),
                 });
                 const json = await res.json();
                 if (!res.ok) return onNotify(json.error, "error");
@@ -638,11 +936,13 @@ export function ProjectsListView({
                 setShowCreate(false);
                 setTitle("");
                 setDesc("");
+                onClearPrefill?.();
                 load();
+                onSelectProject(json.project.id);
               }}
-              className="rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-semibold text-white"
+              className="rounded-full bg-[#1D63ED] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#154BB8]"
             >
-              Simpan Proyek
+              Simpan & Buka Proyek
             </button>
           </div>
         </div>
@@ -690,9 +990,13 @@ export function ProjectsListView({
 export function IdeasBankView({
   currentUser,
   onNotify,
+  onSelectProject,
+  onConvertIdeaToProject,
 }: {
   currentUser: CurrentUser;
   onNotify: NotifyFn;
+  onSelectProject?: (id: string) => void;
+  onConvertIdeaToProject?: (idea: { id: string; title: string; description: string }) => void;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [ideas, setIdeas] = useState<any[]>([]);
@@ -713,9 +1017,17 @@ export function IdeasBankView({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
-        Bank Ide, Co-Creation & Riset Tren
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
+            Bank Ide, Co-Creation & Riset Tren
+          </h2>
+          <p className="mt-0.5 text-xs text-[#64748B]">
+            Alur: <strong>1. Set Ide / Riset</strong> → <strong>2. Dipilih UMKM jadi Proyek NPD (Tahap 1)</strong> →{" "}
+            <strong>3. Screening & Survei Konsumen</strong>.
+          </p>
+        </div>
+      </div>
 
       {canCreateIdea && (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
@@ -724,12 +1036,12 @@ export function IdeasBankView({
               value={ideaTitle}
               onChange={(e) => setIdeaTitle(e.target.value)}
               placeholder="Judul ide produk atau riset tren..."
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-2"
+              className="rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-2"
             />
             <select
               value={ideaSource}
               onChange={(e) => setIdeaSource(e.target.value)}
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
+              className="rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs"
             >
               <option value="COCREATION">Co-Creation</option>
               <option value="MARKET_TREND">Riset Tren Pasar</option>
@@ -740,7 +1052,7 @@ export function IdeasBankView({
               onChange={(e) => setIdeaDesc(e.target.value)}
               placeholder="Deskripsi singkat..."
               rows={2}
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-3"
+              className="rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-3"
             />
           </div>
           <button
@@ -758,12 +1070,12 @@ export function IdeasBankView({
               });
               const json = await res.json();
               if (!res.ok) return onNotify(json.error, "error");
-              onNotify("Ide tersimpan.", "success");
+              onNotify("Ide tersimpan ke Bank Ide dan siap dijadikan Proyek NPD.", "success");
               setIdeaTitle("");
               setIdeaDesc("");
               load();
             }}
-            className="mt-2.5 rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            className="mt-2.5 rounded-full bg-[#1D63ED] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
           >
             Kirim Ide
           </button>
@@ -772,18 +1084,54 @@ export function IdeasBankView({
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {ideas.map((i) => (
-          <div key={i.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-[#0F172A]">
-                <Lightbulb className="h-4 w-4 shrink-0 text-[#D9AC00]" />
-                <span>{i.title}</span>
+          <div
+            key={i.id}
+            className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs shadow-xs"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-[#0F172A]">
+                  <Lightbulb className="h-4 w-4 shrink-0 text-[#D9AC00]" />
+                  <span>{i.title}</span>
+                </div>
+                <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-bold text-[#1D63ED]">
+                  {i.sourceType}
+                </span>
               </div>
-              <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D63ED]">
-                {i.sourceType}
-              </span>
+              <p className="mt-1.5 text-[#475569]">{i.description}</p>
             </div>
-            <p className="mt-1.5 text-[#475569]">{i.description}</p>
-            <div className="mt-2 text-[11px] text-[#64748B]">Oleh: {i.author?.fullName}</div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">
+              <span className="text-[11px] text-[#64748B]">
+                Oleh: <strong>{i.author?.fullName}</strong>
+              </span>
+              {i.project ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectProject?.(i.project.id)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-bold text-[#15803D] hover:bg-[#BBF7D0]"
+                >
+                  Terhubung: {i.project.projectCode} <ArrowRight className="h-3 w-3" />
+                </button>
+              ) : (
+                currentUser.roleCode === "ROLE_UMKM" &&
+                onConvertIdeaToProject && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onConvertIdeaToProject({
+                        id: i.id,
+                        title: i.title,
+                        description: i.description,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-full bg-[#1D63ED] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#154BB8]"
+                  >
+                    Jadikan Proyek NPD <ArrowRight className="h-3 w-3" />
+                  </button>
+                )
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -1071,6 +1419,10 @@ export function MaterialsCatalogView({
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [materials, setMaterials] = useState<any[]>([]);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [catFilter, setCatFilter] = useState("ALL");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [selectedMat, setSelectedMat] = useState<any | null>(null);
   const [matName, setMatName] = useState("");
   const [matCat, setMatCat] = useState("Kulit Jadi");
   const [matSpec, setMatSpec] = useState("");
@@ -1087,39 +1439,76 @@ export function MaterialsCatalogView({
     load();
   }, [load]);
 
+  const categories = Array.from(new Set(materials.map((m) => m.category).filter(Boolean)));
+  const filtered = materials.filter((m) => catFilter === "ALL" || m.category === catFilter);
+  const quickAccess = filtered.slice(0, 4);
+
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
-        {currentUser.roleCode === "ROLE_SUPPLIER" ? "Katalog Material Saya" : "Katalog Bahan Baku"}
-      </h2>
+    <div className="space-y-6">
+      {/* Header Bar matching Reference */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#1D63ED] sm:text-xl">
+            {currentUser.roleCode === "ROLE_SUPPLIER" ? "Katalog Material Saya" : "Katalog Bahan Baku"}
+          </h2>
+          <p className="text-xs text-[#64748B]">
+            Material terverifikasi beserta profil pemasok, MOQ, estimasi harga, dan spesifikasi teknis.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-xl bg-[#F1F5F9] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`rounded-lg p-1.5 transition ${
+                viewMode === "grid" ? "bg-white text-[#1D63ED] shadow-xs" : "text-[#64748B]"
+              }`}
+              title="Tampilan Grid"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`rounded-lg p-1.5 transition ${
+                viewMode === "list" ? "bg-white text-[#1D63ED] shadow-xs" : "text-[#64748B]"
+              }`}
+              title="Tampilan Daftar"
+            >
+              <List className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       {currentUser.roleCode === "ROLE_SUPPLIER" && (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
             <input
               value={matName}
               onChange={(e) => setMatName(e.target.value)}
               placeholder="Nama material..."
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-2"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
             />
             <input
               value={matUnit}
               onChange={(e) => setMatUnit(e.target.value)}
               placeholder="Satuan (sqft/pcs)"
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
             />
             <input
               type="number"
               value={matPrice}
               onChange={(e) => setMatPrice(e.target.value)}
               placeholder="Harga estimasi"
-              className="font-mono-num rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
+              className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
             />
             <input
               value={matSpec}
               onChange={(e) => setMatSpec(e.target.value)}
               placeholder="Spesifikasi singkat..."
-              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs sm:col-span-3"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-3"
             />
             <button
               type="button"
@@ -1143,7 +1532,7 @@ export function MaterialsCatalogView({
                 setMatCat("Kulit Jadi");
                 load();
               }}
-              className="rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white"
             >
               Tambah Material
             </button>
@@ -1151,29 +1540,288 @@ export function MaterialsCatalogView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {materials.map((m) => (
-          <div key={m.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-mono-num font-bold text-[#1D63ED]">{m.materialCode}</span>
-              <span className="rounded bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
-                {m.stockStatus}
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-[#0F172A]">
-              <Package className="h-4 w-4 text-[#D9AC00]" />
-              <span>{m.name}</span>
-            </div>
-            <p className="mt-1 text-[#475569]">{m.specifications}</p>
-            <div className="font-mono-num mt-2.5 flex justify-between border-t border-[#E2E8F0] pt-2 font-semibold text-[#1D63ED]">
-              <span>
-                Rp {Number(m.unitPriceEst).toLocaleString("id-ID")} / {m.unit}
-              </span>
-              <span>MOQ {m.minOrderQty}</span>
+      {/* QUICK ACCESS FOLDER CARDS (Google Drive Reference Style) */}
+      {quickAccess.length > 0 && (
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+              AKSES CEPAT MATERIAL UNGGULAN
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCatFilter("ALL")}
+                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                  catFilter === "ALL" ? "bg-[#1D63ED] text-white" : "bg-[#F1F5F9] text-[#64748B]"
+                }`}
+              >
+                Semua ({materials.length})
+              </button>
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCatFilter(c)}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                    catFilter === c ? "bg-[#1D63ED] text-white" : "bg-[#F1F5F9] text-[#64748B]"
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
             </div>
           </div>
-        ))}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {quickAccess.map((m, idx) => {
+              const isPrimary = idx === 0;
+              const supName = m.supplier?.stakeholderProfile?.institutionName || m.supplier?.fullName || "Pemasok";
+              return (
+                <div
+                  key={m.id}
+                  onClick={() => setSelectedMat(m)}
+                  className={`relative cursor-pointer rounded-2xl p-4 transition hover:-translate-y-0.5 ${
+                    isPrimary
+                      ? "bg-[#1D63ED] text-white shadow-md"
+                      : "bg-[#F4F7FC] text-[#0F172A] hover:bg-[#EFF6FF]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={getVisualAsset(`${m.name} ${m.category}`, "material")}
+                        alt={m.name}
+                        className="h-9 w-9 rounded-full border-2 border-white object-cover shadow-xs"
+                      />
+                      <div
+                        className={`flex h-7 w-7 -ml-3 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold ${
+                          isPrimary ? "bg-[#063063] text-[#F2C200]" : "bg-[#1D63ED] text-white"
+                        }`}
+                      >
+                        {getInitials(supName)}
+                      </div>
+                    </div>
+                    {m.isEcoCertified && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isPrimary ? "bg-white/20 text-white" : "bg-[#DCFCE7] text-[#15803D]"
+                        }`}
+                      >
+                        <Leaf className="h-2.5 w-2.5" /> Eco
+                      </span>
+                    )}
+                  </div>
+                  <div className={`mt-3 text-[10px] font-semibold uppercase tracking-wide ${isPrimary ? "text-white/75" : "text-[#64748B]"}`}>
+                    {m.category}
+                  </div>
+                  <div className={`mt-0.5 line-clamp-1 text-sm font-bold ${isPrimary ? "text-white" : "text-[#1D63ED]"}`}>
+                    {m.name}
+                  </div>
+                  <div className={`font-mono-num mt-2 text-xs font-semibold ${isPrimary ? "text-[#F2C200]" : "text-[#0F172A]"}`}>
+                    Rp {Number(m.unitPriceEst).toLocaleString("id-ID")} / {m.unit}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ALL MATERIALS: GRID CARDS WITH PHOTOS OR CLEAN GOOGLE DRIVE TABLE */}
+      <div>
+        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+          SEMUA BAHAN BAKU ({filtered.length})
+        </div>
+
+        {viewMode === "grid" ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((m) => {
+              const supName =
+                m.supplier?.stakeholderProfile?.institutionName || m.supplier?.fullName || "Pemasok Terdaftar";
+              return (
+                <div
+                  key={m.id}
+                  className="group overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-xs transition hover:border-[#1D63ED]"
+                >
+                  <div className="relative h-40 w-full overflow-hidden bg-[#F8FAFC]">
+                    <img
+                      src={getVisualAsset(`${m.name} ${m.category}`, "material")}
+                      alt={m.name}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                    <span className="font-mono-num absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#1D63ED] shadow-xs">
+                      {m.materialCode}
+                    </span>
+                    <span className="absolute right-3 top-3 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
+                      {m.stockStatus}
+                    </span>
+                  </div>
+                  <div className="p-4 text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1D63ED] text-[10px] font-bold text-white">
+                        {getInitials(supName)}
+                      </div>
+                      <span className="truncate text-[11px] font-medium text-[#64748B]">{supName}</span>
+                    </div>
+                    <h3 className="mt-2 text-sm font-bold text-[#0F172A]">{m.name}</h3>
+                    <p className="mt-1 line-clamp-2 text-[#475569]">{m.specifications}</p>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-3">
+                      <div className="font-mono-num">
+                        <div className="text-sm font-extrabold text-[#1D63ED]">
+                          Rp {Number(m.unitPriceEst).toLocaleString("id-ID")}
+                          <span className="text-[10px] font-normal text-[#64748B]"> / {m.unit}</span>
+                        </div>
+                        <div className="text-[10px] text-[#64748B]">
+                          MOQ {m.minOrderQty} · Lead {m.leadTimeDays || 7} hari
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMat(m)}
+                        className="rounded-full bg-[#EFF6FF] px-3 py-1.5 text-[11px] font-bold text-[#1D63ED] hover:bg-[#1D63ED] hover:text-white"
+                      >
+                        Detail
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-3">Material</th>
+                  <th className="px-4 py-3">Pemasok</th>
+                  <th className="px-4 py-3">Status & Lead Time</th>
+                  <th className="px-4 py-3">Harga Estimasi / MOQ</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {filtered.map((m) => {
+                  const supName =
+                    m.supplier?.stakeholderProfile?.institutionName || m.supplier?.fullName || "Pemasok";
+                  return (
+                    <tr key={m.id} className="transition hover:bg-[#F4F7FC]">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getVisualAsset(`${m.name} ${m.category}`, "material")}
+                            alt={m.name}
+                            className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                          />
+                          <div>
+                            <div className="font-bold text-[#0F172A]">{m.name}</div>
+                            <div className="font-mono-num text-[10px] text-[#64748B]">
+                              {m.materialCode} · {m.category}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1D63ED] text-[10px] font-bold text-white">
+                            {getInitials(supName)}
+                          </div>
+                          <span className="font-medium text-[#334155]">{supName}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
+                          {m.stockStatus}
+                        </span>
+                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                          <Clock className="h-3 w-3" /> {m.leadTimeDays || 7} hari
+                        </span>
+                      </td>
+                      <td className="font-mono-num px-4 py-3 font-semibold text-[#1D63ED]">
+                        Rp {Number(m.unitPriceEst).toLocaleString("id-ID")} / {m.unit}
+                        <div className="text-[10px] font-normal text-[#64748B]">MOQ {m.minOrderQty}</div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMat(m)}
+                          className="rounded-full border border-[#DCE3EE] bg-white px-3 py-1 text-[11px] font-semibold text-[#1D63ED] hover:bg-[#EFF6FF]"
+                        >
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
+
+      {/* Modal Detail Material */}
+      {selectedMat && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B193C]/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="relative h-48 bg-[#F8FAFC]">
+              <img
+                src={getVisualAsset(`${selectedMat.name} ${selectedMat.category}`, "material")}
+                alt={selectedMat.name}
+                className="h-full w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedMat(null)}
+                className="absolute right-3 top-3 rounded-full bg-white/90 p-1.5 text-[#0F172A] shadow-sm"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-mono-num rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-bold text-[#1D63ED]">
+                  {selectedMat.materialCode}
+                </span>
+                <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
+                  {selectedMat.stockStatus}
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-[#0F172A]">{selectedMat.name}</h3>
+              <p className="leading-relaxed text-[#475569]">{selectedMat.specifications}</p>
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#F8FAFC] p-3">
+                <div>
+                  <div className="text-[10px] text-[#64748B]">Harga Estimasi</div>
+                  <div className="font-mono-num font-bold text-[#1D63ED]">
+                    Rp {Number(selectedMat.unitPriceEst).toLocaleString("id-ID")} / {selectedMat.unit}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#64748B]">MOQ & Lead Time</div>
+                  <div className="font-mono-num font-bold text-[#0F172A]">
+                    {selectedMat.minOrderQty} {selectedMat.unit} · {selectedMat.leadTimeDays || 7} hari
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-[#E2E8F0] p-3">
+                <div className="text-[10px] text-[#64748B]">Pemasok</div>
+                <div className="font-bold text-[#0F172A]">
+                  {selectedMat.supplier?.stakeholderProfile?.institutionName || selectedMat.supplier?.fullName}
+                </div>
+                <div className="text-[11px] text-[#64748B]">
+                  {selectedMat.supplier?.stakeholderProfile?.districtRegency || "Kab. Garut"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMat(null)}
+                className="w-full rounded-full bg-[#1D63ED] py-2.5 text-xs font-bold text-white"
+              >
+                Tutup Detail
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1321,15 +1969,23 @@ export function SurveysView({
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [openTests, setOpenTests] = useState<any[]>([]);
+  const [submittedIds, setSubmittedIds] = useState<string[]>([]);
   const [ratingMap, setRatingMap] = useState<Record<string, number>>({});
   const [buyMap, setBuyMap] = useState<Record<string, boolean>>({});
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    fetch("/api/feedback").then(async (res) => {
-      if (res.ok) setOpenTests((await res.json()).openTests || []);
-    });
+  const loadSurveys = useCallback(async () => {
+    const res = await fetch("/api/feedback");
+    if (res.ok) {
+      const json = await res.json();
+      setOpenTests(json.openTests || []);
+      setSubmittedIds(json.mySubmittedConceptTestIds || []);
+    }
   }, []);
+
+  useEffect(() => {
+    loadSurveys();
+  }, [loadSurveys]);
 
   return (
     <div className="space-y-4">
@@ -1337,90 +1993,112 @@ export function SurveysView({
         Survei Uji Konsep & Uji Pasar
       </h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {openTests.map((t) => (
-          <div key={t.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-            <div className="flex items-center justify-between">
-              <span className="font-mono-num text-xs font-bold text-[#1D63ED]">
-                {t.project?.projectCode}
-              </span>
-              <div className="flex items-center gap-2">
-                {onSelectProject && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectProject(t.projectId)}
-                    className="rounded bg-[#1D63ED] px-2.5 py-0.5 text-[10px] font-bold text-white"
-                  >
-                    Buka Co-Creation
-                  </button>
-                )}
-                <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D63ED]">
+        {openTests.map((t) => {
+          const isLocked = submittedIds.includes(t.id);
+          return (
+            <div key={t.id} className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-xs">
+              <div className="relative h-36 bg-[#F8FAFC]">
+                <img
+                  src={getVisualAsset(t.project?.title || t.title, "product")}
+                  alt={t.title}
+                  className="h-full w-full object-cover"
+                />
+                <span className="font-mono-num absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#1D63ED]">
+                  {t.project?.projectCode}
+                </span>
+                <span className="absolute right-3 top-3 rounded-full bg-[#1D63ED] px-2.5 py-0.5 text-[10px] font-bold text-white">
                   {t.testType === "MARKET_TEST" ? "Uji Pasar" : "Uji Konsep"}
                 </span>
               </div>
-            </div>
-            <h3 className="mt-2 text-sm font-bold text-[#0F172A]">{t.title}</h3>
-            <p className="mt-1 text-xs text-[#475569]">{t.description}</p>
-            <div className="mt-3 space-y-2.5 border-t border-[#E2E8F0] pt-3 text-xs">
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold">Nilai:</span>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setRatingMap({ ...ratingMap, [t.id]: n })}
-                    className={`h-8 w-8 rounded-lg font-bold ${
-                      (ratingMap[t.id] || 5) === n
-                        ? "bg-[#1D63ED] text-white"
-                        : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
+
+              <div className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#0F172A]">{t.title}</h3>
+                  {onSelectProject && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(t.projectId)}
+                      className="shrink-0 rounded-full bg-[#EFF6FF] px-3 py-1 text-[10px] font-bold text-[#1D63ED]"
+                    >
+                      Buka Co-Creation
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-[#475569]">{t.description}</p>
+
+                <div className="mt-3 space-y-2.5 border-t border-[#F1F5F9] pt-3 text-xs">
+                  {isLocked ? (
+                    <div className="flex items-center gap-2 rounded-2xl bg-[#DCFCE7] px-3.5 py-3 text-xs font-semibold text-[#15803D]">
+                      <Lock className="h-4 w-4 shrink-0" />
+                      <span>Survei ini sudah Anda kirim dan terkunci.</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold">Nilai:</span>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setRatingMap({ ...ratingMap, [t.id]: n })}
+                            className={`h-8 w-8 rounded-lg font-bold ${
+                              (ratingMap[t.id] || 5) === n
+                                ? "bg-[#1D63ED] text-white"
+                                : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={buyMap[t.id] ?? true}
+                          onChange={(e) => setBuyMap({ ...buyMap, [t.id]: e.target.checked })}
+                        />
+                        <span>Berminat membeli produk ini</span>
+                      </label>
+                      <textarea
+                        value={commentMap[t.id] || ""}
+                        onChange={(e) => setCommentMap({ ...commentMap, [t.id]: e.target.value })}
+                        placeholder="Saran perbaikan..."
+                        rows={2}
+                        className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/feedback", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              projectId: t.projectId,
+                              conceptTestId: t.id,
+                              feedbackType:
+                                t.testType === "MARKET_TEST" ? "MARKET_RESPONSE" : "CONCEPT_RESPONSE",
+                              rating: ratingMap[t.id] || 5,
+                              convertedToBuy: buyMap[t.id] ?? true,
+                              comment: commentMap[t.id] || "",
+                            }),
+                          });
+                          const json = await res.json();
+                          if (!res.ok) return onNotify(json.error, "error");
+                          onNotify("Respons survei tersimpan & terkunci.", "success");
+                          setSubmittedIds((prev) => [...prev, t.id]);
+                          setCommentMap({ ...commentMap, [t.id]: "" });
+                        }}
+                        className="w-full rounded-full bg-[#1D63ED] py-2.5 text-xs font-bold text-white hover:bg-[#154BB8]"
+                      >
+                        Kirim Survei
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={buyMap[t.id] ?? true}
-                  onChange={(e) => setBuyMap({ ...buyMap, [t.id]: e.target.checked })}
-                />
-                <span>Berminat membeli produk ini</span>
-              </label>
-              <textarea
-                value={commentMap[t.id] || ""}
-                onChange={(e) => setCommentMap({ ...commentMap, [t.id]: e.target.value })}
-                placeholder="Saran perbaikan..."
-                rows={2}
-                className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await fetch("/api/feedback", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      projectId: t.projectId,
-                      conceptTestId: t.id,
-                      feedbackType:
-                        t.testType === "MARKET_TEST" ? "MARKET_RESPONSE" : "CONCEPT_RESPONSE",
-                      rating: ratingMap[t.id] || 5,
-                      convertedToBuy: buyMap[t.id] ?? true,
-                      comment: commentMap[t.id] || "",
-                    }),
-                  });
-                  const json = await res.json();
-                  if (!res.ok) return onNotify(json.error, "error");
-                  onNotify("Respons survei tersimpan.", "success");
-                  setCommentMap({ ...commentMap, [t.id]: "" });
-                }}
-                className="w-full rounded-xl bg-[#1D63ED] py-2.5 text-xs font-bold text-white"
-              >
-                Kirim Survei
-              </button>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -1465,44 +2143,61 @@ export function ReleasedCatalogView({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {launchedProjects.map((p) => (
-          <div key={p.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-            <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-              Dirilis · {p.projectCode}
-            </span>
-            <h3 className="mt-2 text-base font-bold text-[#0F172A]">{p.title}</h3>
-            <p className="mt-1 text-xs text-[#475569]">{p.description}</p>
-            {currentUser.roleCode === "ROLE_KONSUMEN" && (
-              <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-3">
-                <input
-                  value={commentMap[p.id] || ""}
-                  onChange={(e) => setCommentMap({ ...commentMap, [p.id]: e.target.value })}
-                  placeholder="Tulis ulasan..."
-                  className="flex-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await fetch("/api/feedback", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        projectId: p.id,
-                        feedbackType: "POST_LAUNCH_REVIEW",
-                        rating: 5,
-                        comment: commentMap[p.id],
-                      }),
-                    });
-                    if (!res.ok) return onNotify("Gagal kirim ulasan", "error");
-                    onNotify("Ulasan tersimpan.", "success");
-                    setCommentMap({ ...commentMap, [p.id]: "" });
-                    load();
-                  }}
-                  className="rounded-lg bg-[#1D63ED] px-3 py-1.5 text-xs font-semibold text-white"
-                >
-                  Kirim
-                </button>
+          <div key={p.id} className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-xs">
+            <div className="relative h-48 bg-[#F8FAFC]">
+              <img
+                src={getVisualAsset(p.title, "product")}
+                alt={p.title}
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute left-3 top-3 rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-bold text-[#15803D]">
+                Dirilis · {p.projectCode}
+              </span>
+            </div>
+            <div className="p-4">
+              <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1D63ED] text-[10px] font-bold text-white">
+                  {getInitials(p.owner?.umkmProfile?.businessName || p.owner?.fullName)}
+                </div>
+                <span className="font-medium">
+                  {p.owner?.umkmProfile?.businessName || p.owner?.fullName}
+                </span>
               </div>
-            )}
+              <h3 className="mt-2 text-base font-bold text-[#0F172A]">{p.title}</h3>
+              <p className="mt-1 text-xs text-[#475569]">{p.description}</p>
+              {currentUser.roleCode === "ROLE_KONSUMEN" && (
+                <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-3">
+                  <input
+                    value={commentMap[p.id] || ""}
+                    onChange={(e) => setCommentMap({ ...commentMap, [p.id]: e.target.value })}
+                    placeholder="Tulis ulasan..."
+                    className="flex-1 rounded-xl border border-[#E2E8F0] px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch("/api/feedback", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          projectId: p.id,
+                          feedbackType: "POST_LAUNCH_REVIEW",
+                          rating: 5,
+                          comment: commentMap[p.id],
+                        }),
+                      });
+                      if (!res.ok) return onNotify("Gagal kirim ulasan", "error");
+                      onNotify("Ulasan tersimpan.", "success");
+                      setCommentMap({ ...commentMap, [p.id]: "" });
+                      load();
+                    }}
+                    className="rounded-full bg-[#1D63ED] px-4 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Kirim
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -1710,6 +2405,9 @@ export function AnalyticsAndMceView({
   const [evalNotes, setEvalNotes] = useState("");
 
   const [mceProjectId, setMceProjectId] = useState("");
+  const [submittedMceProjectIds, setSubmittedMceProjectIds] = useState<string[]>([]);
+  const [savedMceMap, setSavedMceMap] = useState<Record<string, Record<string, number>>>({});
+  const [submittingMce, setSubmittingMce] = useState(false);
   const [mceScores, setMceScores] = useState<Record<string, number>>({
     coordination: 5,
     communication: 5,
@@ -1719,7 +2417,11 @@ export function AnalyticsAndMceView({
   });
 
   const load = useCallback(async () => {
-    const [r1, r2] = await Promise.all([fetch("/api/analytics"), fetch("/api/projects")]);
+    const [r1, r2, r3] = await Promise.all([
+      fetch("/api/analytics"),
+      fetch("/api/projects"),
+      fetch("/api/feedback?feedbackType=MCE_SURVEY"),
+    ]);
     if (r1.ok) setAnalytics(await r1.json());
     if (r2.ok) {
       const pList = (await r2.json()).projects || [];
@@ -1728,6 +2430,19 @@ export function AnalyticsAndMceView({
         setEvalProjectId((prev) => prev || pList[0].id);
         setMceProjectId((prev) => prev || pList[0].id);
       }
+    }
+    if (r3.ok) {
+      const fbJson = await r3.json();
+      setSubmittedMceProjectIds(fbJson.mySubmittedMceProjectIds || []);
+      const map: Record<string, Record<string, number>> = {};
+      for (const item of fbJson.myMceResponses || []) {
+        try {
+          map[item.projectId] = JSON.parse(item.answersJson || "{}");
+        } catch {
+          // ignore malformed
+        }
+      }
+      setSavedMceMap(map);
     }
   }, []);
 
@@ -2007,70 +2722,116 @@ export function AnalyticsAndMceView({
       )}
 
       {/* TAB: SURVEI MCE (5 STAKEHOLDER) */}
-      {tab === "mce" && (
-        <div className="max-w-2xl rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-          <h3 className="text-sm font-bold text-[#1D63ED]">Survei Pengalaman Kolaborasi (MCE)</h3>
-          <div className="mt-3 space-y-2.5 text-xs">
-            <select
-              value={mceProjectId}
-              onChange={(e) => setMceProjectId(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E8F0] px-3 py-2"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.projectCode} — {p.title}
-                </option>
-              ))}
-            </select>
-            {MCE_ITEMS.map((item) => (
-              <div
-                key={item.key}
-                className="flex flex-col justify-between gap-2 rounded-xl bg-[#F8FAFC] p-3 sm:flex-row sm:items-center"
+      {tab === "mce" && (() => {
+        const isMceLocked = Boolean(mceProjectId && submittedMceProjectIds.includes(mceProjectId));
+        const displayedScores = isMceLocked && savedMceMap[mceProjectId] ? savedMceMap[mceProjectId] : mceScores;
+        const hasOtherUnlocked = projects.some((p) => !submittedMceProjectIds.includes(p.id));
+        return (
+          <div className="max-w-2xl rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#1D63ED]">Survei Pengalaman Kolaborasi (MCE)</h3>
+              {isMceLocked && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-bold text-[#15803D]">
+                  <Lock className="h-3 w-3" /> Sudah Terkirim & Terkunci
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 space-y-2.5 text-xs">
+              <select
+                value={mceProjectId}
+                onChange={(e) => setMceProjectId(e.target.value)}
+                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-medium"
               >
-                <span className="text-xs font-medium text-[#0F172A]">{item.label}</span>
-                <div className="flex gap-1.5">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setMceScores({ ...mceScores, [item.key]: n })}
-                      className={`h-8 w-8 rounded-lg font-bold ${
-                        mceScores[item.key] === n
-                          ? "bg-[#1D63ED] text-white"
-                          : "border border-[#E2E8F0] bg-white text-[#64748B]"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
+                {projects.map((p) => {
+                  const locked = submittedMceProjectIds.includes(p.id);
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.projectCode} — {p.title} {locked ? "(✓ Sudah Diisi / Terkunci)" : "(Belum Diisi)"}
+                    </option>
+                  );
+                })}
+              </select>
+
+              {isMceLocked && (
+                <div className="rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1D63ED]">
+                  Anda sudah mengirimkan survei MCE untuk proyek ini sehingga tidak dapat dikirim ulang.{" "}
+                  {hasOtherUnlocked
+                    ? "Silakan pilih proyek lain pada daftar di atas untuk mengisi survei proyek lainnya."
+                    : "Seluruh proyek Anda pada survei ini telah terisi."}
                 </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={async () => {
-                const res = await fetch("/api/feedback", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    projectId: mceProjectId,
-                    feedbackType: "MCE_SURVEY",
-                    rating: 5,
-                    answers: mceScores,
-                  }),
-                });
-                const json = await res.json();
-                if (!res.ok) return onNotify(json.error, "error");
-                onNotify("Survei MCE tersimpan.", "success");
-                load();
-              }}
-              className="w-full rounded-xl bg-[#1D63ED] py-2.5 font-bold text-white"
-            >
-              Kirim Survei
-            </button>
+              )}
+
+              {MCE_ITEMS.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-col justify-between gap-2 rounded-xl bg-[#F8FAFC] p-3 sm:flex-row sm:items-center"
+                >
+                  <span className="text-xs font-medium text-[#0F172A]">{item.label}</span>
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={isMceLocked}
+                        onClick={() => setMceScores({ ...mceScores, [item.key]: n })}
+                        className={`h-8 w-8 rounded-lg font-bold transition ${
+                          displayedScores[item.key] === n
+                            ? isMceLocked
+                              ? "bg-[#15803D] text-white"
+                              : "bg-[#1D63ED] text-white"
+                            : "border border-[#E2E8F0] bg-white text-[#64748B] disabled:opacity-50"
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {isMceLocked ? (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#DCFCE7] py-2.5 font-bold text-[#15803D]"
+                >
+                  <Lock className="h-3.5 w-3.5" /> Survei Terkunci (Tersimpan Permanen)
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submittingMce || !mceProjectId}
+                  onClick={async () => {
+                    setSubmittingMce(true);
+                    try {
+                      const res = await fetch("/api/feedback", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          projectId: mceProjectId,
+                          feedbackType: "MCE_SURVEY",
+                          rating: 5,
+                          answers: mceScores,
+                        }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok) return onNotify(json.error, "error");
+                      onNotify("Survei MCE tersimpan & terkunci untuk proyek ini.", "success");
+                      await load();
+                    } finally {
+                      setSubmittingMce(false);
+                    }
+                  }}
+                  className="w-full rounded-full bg-[#1D63ED] py-2.5 font-bold text-white hover:bg-[#154BB8] disabled:opacity-60"
+                >
+                  {submittingMce ? "Menyimpan..." : "Kirim Survei"}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB: MODEL RISET PLS-SEM & DEMATEL (KHUSUS AKADEMISI & PEMERINTAH) */}
       {tab === "model" && canViewMacro && (

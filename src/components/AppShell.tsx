@@ -79,6 +79,12 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
   const [impactSubTab, setImpactSubTab] = useState<"analytics" | "profile" | "admin">("analytics");
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [openCreateCounter, setOpenCreateCounter] = useState(0);
+  const [prefillIdea, setPrefillIdea] = useState<{
+    id: string;
+    title: string;
+    description: string;
+  } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -618,15 +624,17 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
             {/* White Pill Primary Action Button (Exact Google Drive Reference) */}
             <button
               type="button"
-              onClick={() =>
-                navigateTo(
-                  roleCode === "ROLE_UMKM"
-                    ? "projects"
-                    : roleCode === "ROLE_KONSUMEN"
-                      ? "surveys"
-                      : "projects"
-                )
-              }
+              onClick={() => {
+                if (roleCode === "ROLE_UMKM") {
+                  setPrefillIdea(null);
+                  setOpenCreateCounter((c) => c + 1);
+                  navigateTo("projects");
+                } else if (roleCode === "ROLE_KONSUMEN") {
+                  navigateTo("surveys");
+                } else {
+                  navigateTo("projects");
+                }
+              }}
               className="mb-6 flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#1D63ED] shadow-sm transition hover:bg-[#F8FAFC]"
             >
               <Plus className="h-4 w-4" />
@@ -716,6 +724,9 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                 <ProjectsListView
                   currentUser={currentUserObj}
                   searchQuery={searchQuery}
+                  openCreateCounter={openCreateCounter}
+                  prefillIdea={prefillIdea}
+                  onClearPrefill={() => setPrefillIdea(null)}
                   onSelectProject={setSelectedProjectId}
                   onNotify={notify}
                 />
@@ -748,7 +759,16 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                     </button>
                   </div>
                   {ideasSubTab === "ideas" ? (
-                    <IdeasBankView currentUser={currentUserObj} onNotify={notify} />
+                    <IdeasBankView
+                      currentUser={currentUserObj}
+                      onNotify={notify}
+                      onSelectProject={setSelectedProjectId}
+                      onConvertIdeaToProject={(idea) => {
+                        setPrefillIdea(idea);
+                        setOpenCreateCounter((c) => c + 1);
+                        navigateTo("projects");
+                      }}
+                    />
                   ) : (
                     <SurveysView
                       onNotify={notify}

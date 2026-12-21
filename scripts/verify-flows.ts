@@ -329,6 +329,53 @@ async function main() {
   assert.equal(analyticsRes.json.empiricalReference.mediationPath.beta, 0.591);
   console.log("   OK: Anti-fast-track, Gov Launch ACC (Gate 7), & Macro Dashboard verified.");
 
+  console.log("7. Testing MCE Survey per-project lock (201 once, 409 duplicate, 201 other project)...");
+  const mce1 = await req(
+    "/api/feedback",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        projectId: p1.id,
+        feedbackType: "MCE_SURVEY",
+        rating: 5,
+        answers: { coordination: 5, communication: 5, trust: 4, knowledge_sharing: 5, satisfaction: 5 },
+      }),
+    },
+    akCookie
+  );
+  assert.equal(mce1.status, 201);
+
+  const mceDup = await req(
+    "/api/feedback",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        projectId: p1.id,
+        feedbackType: "MCE_SURVEY",
+        rating: 5,
+        answers: { coordination: 4, communication: 4, trust: 4, knowledge_sharing: 4, satisfaction: 4 },
+      }),
+    },
+    akCookie
+  );
+  assert.equal(mceDup.status, 409);
+
+  const mceOther = await req(
+    "/api/feedback",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        projectId: p2.id,
+        feedbackType: "MCE_SURVEY",
+        rating: 5,
+        answers: { coordination: 5, communication: 4, trust: 5, knowledge_sharing: 4, satisfaction: 5 },
+      }),
+    },
+    akCookie
+  );
+  assert.equal(mceOther.status, 201);
+  console.log("   OK: MCE survey locks per project (409 on repeat) while allowing other projects.");
+
   console.log("\nALL VERIFICATION CHECKS PASSED!");
 }
 
