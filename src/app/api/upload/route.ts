@@ -34,10 +34,30 @@ export async function POST(req: Request) {
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .slice(0, 40);
     const filename = `${crypto.randomUUID().slice(0, 8)}-${safeBase}${ext}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    // On Vercel serverless (read-only filesystem), return a data URL for files <= 1.5 MB
+    if (process.env.VERCEL === "1") {
+      if (file.size > 1.5 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: "Pada mode serverless Vercel, ukuran berkas maksimal 1.5 MB." },
+          { status: 400 }
+        );
+      }
+      const mime = file.type || "application/octet-stream";
+      const dataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
+      return NextResponse.json(
+        {
+          url: dataUrl,
+          fileName: file.name,
+          size: file.size,
+        },
+        { status: 201 }
+      );
+    }
+
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
-
-    const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(path.join(uploadDir, filename), buffer);
 
     return NextResponse.json(

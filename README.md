@@ -51,7 +51,20 @@ Kata sandi seluruh akun demo: **`Demo1234!`**
 
 ---
 
-## Panduan Migrasi ke PostgreSQL 16 (Produksi)
+## Panduan Deploy ke Vercel (Gratis / Cepat)
+1. Buka **Vercel Dashboard** → **Add New Project** → pilih repositori GitHub `rdreikhan-commits/MULTI-STAKEHOLDER-NDP`.
+2. Hubungkan database **PostgreSQL** (misalnya **Neon** / **Supabase** / **Vercel Postgres** di tab *Storage*) agar mendapat `DATABASE_URL` bertipe `postgresql://...`.
+3. Tambahkan **Environment Variables** berikut di pengaturan proyek Vercel:
+   - `DATABASE_URL` = *(string koneksi PostgreSQL `postgresql://...`)*
+   - `JWT_SECRET` = *(teks acak panjang)*
+   - `FINANCIAL_ENCRYPTION_KEY` = *(64 karakter hex, misal `0123456789abcdef...`)*
+   - `RESPONDENT_HASH_SALT` = *(teks acak)*
+   - `DEMO_MODE` = `true` *(ubah ke `false` setelah sidang jika untuk publik penuh)*
+4. Klik **Deploy**. Skrip `scripts/vercel-build.mjs` otomatis memakai skema PostgreSQL (`prisma/schema.postgresql.prisma`), menyinkronkan 29 tabel (`prisma db push`), dan mengisi data demo awal jika database masih kosong.
+
+---
+
+## Panduan Migrasi ke PostgreSQL 16 (Produksi Mandiri)
 1. Siapkan instance PostgreSQL 16 dan buat database serta role `app_user`.
 2. Jalankan DDL lengkap 29 tabel (beserta view anonimisasi `v_anonymized_feedback_agg` dan `REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs, stage_gate_history FROM app_user;`):
    ```bash

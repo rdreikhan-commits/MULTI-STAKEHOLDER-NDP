@@ -5,9 +5,10 @@
   "description": "Platform Digital Kolaborasi Multi-Stakeholder NPD UMKM (Revisi 5 Stakeholder) - Disertasi UII",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
+    "postinstall": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "test:verify": "tsx scripts/verify-flows.ts"

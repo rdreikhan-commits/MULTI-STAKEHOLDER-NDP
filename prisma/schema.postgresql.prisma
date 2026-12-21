@@ -1,0 +1,654 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// DOMAIN 1: AKUN, PERAN & PROFIL (5 TABEL)
+// ============================================================================
+
+model Role {
+  id              Int      @id @default(autoincrement())
+  code            String   @unique // ROLE_UMKM, ROLE_AKADEMISI, ROLE_KONSUMEN, ROLE_PEMERINTAH, ROLE_SUPPLIER
+  name            String
+  description     String
+  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  roleId              Int       @map("role_id")
+  email               String    @unique
+  passwordHash        String    @map("password_hash")
+  fullName            String    @map("full_name")
+  phone               String?
+  status              String    @default("PENDING_VERIFICATION") // PENDING_VERIFICATION, ACTIVE, REJECTED, SUSPENDED
+  rejectionReason     String?   @map("rejection_reason")
+  otpCode             String?   @map("otp_code")
+  otpVerifiedAt       DateTime? @map("otp_verified_at")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  verifiedBy          String?   @map("verified_by")
+  verifiedAt          DateTime? @map("verified_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  role                   Role                   @relation(fields: [roleId], references: [id])
+  verifier               User?                  @relation("UserVerifier", fields: [verifiedBy], references: [id])
+  verifiedUsers          User[]                 @relation("UserVerifier")
+  umkmProfile            UmkmProfile?
+  stakeholderProfile     StakeholderProfile?
+  ownedProjects          NpdProject[]           @relation("ProjectOwner")
+  projectMemberships     ProjectMember[]        @relation("MemberUser")
+  sentInvitations        ProjectMember[]        @relation("MemberInviter")
+  gateDecisions          StageGateHistory[]     @relation("GateDecider")
+  ideas                  Idea[]
+  screeningCriteria      ScreeningCriterion[]   @relation("CriteriaCreator")
+  ideaEvaluations        IdeaEvaluation[]       @relation("IdeaEvaluator")
+  productConcepts        ProductConcept[]       @relation("ConceptAuthor")
+  conceptTestsCreated    ConceptTest[]          @relation("ConceptTestCreator")
+  rawMaterials           RawMaterial[]
+  supplierQuotes         SupplierQuote[]
+  financialsUpdated      ProjectFinancial[]     @relation("FinancialUpdater")
+  sampleShipments        SampleShipment[]       @relation("ShipmentSupplier")
+  sampleRequests         SampleShipment[]       @relation("ShipmentRequester")
+  prototypesCreated      Prototype[]            @relation("PrototypeCreator")
+  labTestsPerformed      LabTestCertification[] @relation("LabTester")
+  policyAnnouncements    PolicyAnnouncement[]
+  eventsOrganized        Event[]
+  eventRegistrations     EventRegistration[]
+  moderatedFeedbacks     Feedback[]             @relation("FeedbackModerator")
+  performanceEvaluations NpdPerformanceMetric[] @relation("PerformanceEvaluator")
+  forumThreads           ForumThread[]
+  forumPosts             ForumPost[]            @relation("PostAuthor")
+  moderatedPosts         ForumPost[]            @relation("PostModerator")
+  notifications          Notification[]
+
+  @@map("users")
+}
+
+model UmkmProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique @map("user_id")
+  businessName     String   @map("business_name")
+  nibNumber        String   @map("nib_number")
+  businessScale    String   @map("business_scale") // MIKRO, KECIL, MENENGAH
+  sector           String
+  hasNpdExperience Boolean  @default(false) @map("has_npd_experience")
+  districtRegency  String   @map("district_regency")
+  address          String
+  legalDocUrl      String?  @map("legal_doc_url")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("umkm_profiles")
+}
+
+model StakeholderProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique @map("user_id")
+  institutionName     String   @map("institution_name")
+  identifierType      String   @map("identifier_type") // NIDN, NIP, SIUP, KTP
+  identifierNumber    String   @map("identifier_number")
+  expertiseOrCategory String   @map("expertise_or_category")
+  districtRegency     String   @map("district_regency")
+  supportingDocUrl    String?  @map("supporting_doc_url")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("stakeholder_profiles")
+}
+
+model MasterData {
+  id        Int       @id @default(autoincrement())
+  category  String // SECTOR, REGULATION, UNIT, WEIGHT_DEFAULT, MCE_ITEM
+  code      String
+  label     String
+  valueJson String    @map("value_json")
+  isActive  Boolean   @default(true) @map("is_active")
+  sortOrder Int       @default(0) @map("sort_order")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([category, code])
+  @@map("master_data")
+}
+
+// ============================================================================
+// DOMAIN 2: PROYEK, STAGE-GATE, IDEASI & SCREENING (7 TABEL)
+// ============================================================================
+
+model NpdProject {
+  id                String    @id @default(uuid())
+  projectCode       String    @unique @map("project_code")
+  title             String
+  description       String
+  sector            String
+  ownerUmkmId       String    @map("owner_umkm_id")
+  status            String    @default("DRAFT") // DRAFT, ACTIVE, ON_HOLD, ARCHIVED, LAUNCHED, CLOSED
+  currentStageNo    Int       @default(1) @map("current_stage_no")
+  targetReleaseDate DateTime? @map("target_release_date")
+  initialBudget     Float     @default(0) @map("initial_budget")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  owner             User                   @relation("ProjectOwner", fields: [ownerUmkmId], references: [id])
+  members           ProjectMember[]
+  stages            NpdStage[]
+  gateHistory       StageGateHistory[]
+  ideas             Idea[]
+  screeningCriteria ScreeningCriterion[]
+  concepts          ProductConcept[]
+  conceptTests      ConceptTest[]
+  supplierQuotes    SupplierQuote[]
+  financials        ProjectFinancial?
+  sampleShipments   SampleShipment[]
+  prototypes        Prototype[]
+  labTests          LabTestCertification[]
+  events            Event[]
+  feedbacks         Feedback[]
+  performanceMetric NpdPerformanceMetric?
+  forumThreads      ForumThread[]
+  notifications     Notification[]
+
+  @@map("npd_projects")
+}
+
+model ProjectMember {
+  id               String    @id @default(uuid())
+  projectId        String    @map("project_id")
+  userId           String    @map("user_id")
+  roleInProject    String    @map("role_in_project")
+  raciCode         String    @default("R") @map("raci_code") // R, A, C, I
+  invitationStatus String    @default("PENDING") @map("invitation_status") // PENDING, ACCEPTED, DECLINED
+  invitedBy        String    @map("invited_by")
+  respondedAt      DateTime? @map("responded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  project NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User       @relation("MemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  inviter User       @relation("MemberInviter", fields: [invitedBy], references: [id])
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+model NpdStage {
+  id          String    @id @default(uuid())
+  projectId   String    @map("project_id")
+  stageNo     Int       @map("stage_no") // 1..7
+  stageName   String    @map("stage_name")
+  status      String    @default("LOCKED") // LOCKED, IN_PROGRESS, COMPLETED, REVISION
+  versionNo   String    @default("v1.0") @map("version_no")
+  slaDueAt    DateTime? @map("sla_due_at")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  project NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, stageNo])
+  @@map("npd_stages")
+}
+
+model StageGateHistory {
+  id              String   @id @default(uuid())
+  projectId       String   @map("project_id")
+  stageNo         Int      @map("stage_no")
+  versionNo       String   @map("version_no")
+  decision        String // PASS_GO, HOLD, REVISION_ROLLBACK, NO_GO_ARCHIVE
+  rollbackToStage Int?     @map("rollback_to_stage")
+  decidedBy       String   @map("decided_by")
+  notes           String
+  decidedAt       DateTime @default(now()) @map("decided_at")
+
+  project NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  decider User       @relation("GateDecider", fields: [decidedBy], references: [id])
+
+  @@map("stage_gate_history")
+}
+
+model Idea {
+  id                 String    @id @default(uuid())
+  projectId          String?   @map("project_id")
+  authorId           String    @map("author_id")
+  sourceType         String    @map("source_type") // MARKET_TREND, COCREATION, MATERIAL_INNOVATION, POLICY_ALIGNED
+  title              String
+  description        String
+  targetSegment      String?   @map("target_segment")
+  materialRef        String?   @map("material_ref")
+  attachmentUrl      String?   @map("attachment_url")
+  rdFeasibilityScore Float?    @map("rd_feasibility_score")
+  rdNotes            String?   @map("rd_notes")
+  supplyAvailable    Boolean?  @map("supply_available")
+  supplyNotes        String?   @map("supply_notes")
+  regulationNotes    String?   @map("regulation_notes")
+  riskFlag           String    @default("NONE") @map("risk_flag") // NONE, SUPPLY_RISK, REGULATION_RISK, DUAL_RISK
+  weightedScore      Float?    @map("weighted_score")
+  status             String    @default("SUBMITTED") // SUBMITTED, SCREENING, APPROVED, REVISION, REJECTED
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  project     NpdProject?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  author      User             @relation(fields: [authorId], references: [id])
+  evaluations IdeaEvaluation[]
+
+  @@map("ideas")
+}
+
+model ScreeningCriterion {
+  id            String   @id @default(uuid())
+  projectId     String   @map("project_id")
+  name          String
+  description   String?
+  weightPercent Float    @map("weight_percent")
+  createdBy     String   @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  project     NpdProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator     User             @relation("CriteriaCreator", fields: [createdBy], references: [id])
+  evaluations IdeaEvaluation[]
+
+  @@map("screening_criteria")
+}
+
+model IdeaEvaluation {
+  id          String   @id @default(uuid())
+  ideaId      String   @map("idea_id")
+  criterionId String   @map("criterion_id")
+  evaluatorId String   @map("evaluator_id")
+  score       Float // 1..5
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  idea      Idea               @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  criterion ScreeningCriterion @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+  evaluator User               @relation("IdeaEvaluator", fields: [evaluatorId], references: [id])
+
+  @@unique([ideaId, criterionId, evaluatorId])
+  @@map("idea_evaluations")
+}
+
+// ============================================================================
+// DOMAIN 3: KONSEP, BISNIS, PASOKAN & PROTOTIPE (8 TABEL)
+// ============================================================================
+
+model ProductConcept {
+  id             String   @id @default(uuid())
+  projectId      String   @map("project_id")
+  versionNo      String   @map("version_no")
+  title          String
+  conceptSummary String   @map("concept_summary")
+  variantsJson   String   @map("variants_json")
+  technicalSpecs String   @map("technical_specs")
+  materialSpecs  String   @map("material_specs")
+  authorId       String   @map("author_id")
+  coDesignNotes  String?  @map("co_design_notes")
+  attachmentUrl  String?  @map("attachment_url")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  project      NpdProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author       User          @relation("ConceptAuthor", fields: [authorId], references: [id])
+  conceptTests ConceptTest[]
+
+  @@map("product_concepts")
+}
+
+model ConceptTest {
+  id                      String   @id @default(uuid())
+  projectId               String   @map("project_id")
+  conceptId               String?  @map("concept_id")
+  testType                String   @map("test_type") // CONCEPT_TEST, MARKET_TEST
+  title                   String
+  description             String
+  questionnaireSchemaJson String   @map("questionnaire_schema_json")
+  location                String?
+  testPrice               Float?   @map("test_price")
+  unitQuota               Int?     @map("unit_quota")
+  isPublic                Boolean  @default(true) @map("is_public")
+  status                  String   @default("OPEN") // OPEN, CLOSED
+  createdBy               String   @map("created_by")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  project   NpdProject      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  concept   ProductConcept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  creator   User            @relation("ConceptTestCreator", fields: [createdBy], references: [id])
+  feedbacks Feedback[]
+
+  @@map("concept_tests")
+}
+
+model RawMaterial {
+  id             String    @id @default(uuid())
+  supplierId     String    @map("supplier_id")
+  materialCode   String    @unique @map("material_code")
+  name           String
+  category       String
+  specifications String
+  unit           String
+  minOrderQty    Int       @map("min_order_qty")
+  unitPriceEst   Float     @map("unit_price_est")
+  leadTimeDays   Int       @map("lead_time_days")
+  stockStatus    String    @default("AVAILABLE") @map("stock_status") // AVAILABLE, LIMITED, OUT_OF_STOCK
+  isEcoCertified Boolean   @default(false) @map("is_eco_certified")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  supplier        User             @relation(fields: [supplierId], references: [id])
+  supplierQuotes  SupplierQuote[]
+  sampleShipments SampleShipment[]
+
+  @@map("raw_materials")
+}
+
+model SupplierQuote {
+  id               String   @id @default(uuid())
+  projectId        String   @map("project_id")
+  supplierId       String   @map("supplier_id")
+  materialId       String?  @map("material_id")
+  quoteType        String   @default("BUSINESS_ANALYSIS") @map("quote_type") // BUSINESS_ANALYSIS, MARKET_BATCH, COMMERCIAL_COMMITMENT
+  unitPrice        Float    @map("unit_price")
+  moq              Int
+  leadTimeDays     Int      @map("lead_time_days")
+  monthlyCapacity  Int?     @map("monthly_capacity")
+  qualityGuarantee String?  @map("quality_guarantee")
+  deliverySchedule String?  @map("delivery_schedule")
+  notes            String?
+  status           String   @default("SUBMITTED") // SUBMITTED, SHORTLISTED, ACCEPTED, REJECTED
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  project  NpdProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  supplier User         @relation(fields: [supplierId], references: [id])
+  material RawMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@map("supplier_quotes")
+}
+
+model ProjectFinancial {
+  id                     String   @id @default(uuid())
+  projectId              String   @unique @map("project_id")
+  hppEncrypted           String   @map("hpp_encrypted")
+  bepUnitsEncrypted      String   @map("bep_units_encrypted")
+  sellingPriceEncrypted  String   @map("selling_price_encrypted")
+  marginPercentEncrypted String   @map("margin_percent_encrypted")
+  costRiskNotesEncrypted String   @map("cost_risk_notes_encrypted")
+  marketingStrategyJson  String   @map("marketing_strategy_json")
+  updatedBy              String   @map("updated_by")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  project NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  updater User       @relation("FinancialUpdater", fields: [updatedBy], references: [id])
+
+  @@map("project_financials")
+}
+
+model SampleShipment {
+  id             String    @id @default(uuid())
+  projectId      String    @map("project_id")
+  supplierId     String    @map("supplier_id")
+  materialId     String?   @map("material_id")
+  trackingNumber String    @map("tracking_number")
+  courierName    String    @map("courier_name")
+  quantity       Int
+  unit           String
+  status         String    @default("REQUESTED") // REQUESTED, SHIPPED, RECEIVED
+  requestedBy    String    @map("requested_by")
+  shippedAt      DateTime? @map("shipped_at")
+  receivedAt     DateTime? @map("received_at")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  project   NpdProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  supplier  User         @relation("ShipmentSupplier", fields: [supplierId], references: [id])
+  requester User         @relation("ShipmentRequester", fields: [requestedBy], references: [id])
+  material  RawMaterial? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@map("sample_shipments")
+}
+
+model Prototype {
+  id              String   @id @default(uuid())
+  projectId       String   @map("project_id")
+  versionNo       String   @map("version_no")
+  title           String
+  samplingNotes   String   @map("sampling_notes")
+  photoUrl        String?  @map("photo_url")
+  progressPercent Int      @default(0) @map("progress_percent")
+  status          String   @default("SAMPLING") // SAMPLING, TESTING, APPROVED, NEEDS_ITERATION
+  createdBy       String   @map("created_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  project  NpdProject             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator  User                   @relation("PrototypeCreator", fields: [createdBy], references: [id])
+  labTests LabTestCertification[]
+
+  @@map("prototypes")
+}
+
+model LabTestCertification {
+  id              String   @id @default(uuid())
+  projectId       String   @map("project_id")
+  prototypeId     String?  @map("prototype_id")
+  recordType      String   @map("record_type") // LAB_QUALITY_TEST, HALAL_CHECKLIST, SNI_CHECKLIST, DISTRIBUTION_PERMIT
+  title           String
+  testedBy        String   @map("tested_by")
+  resultStatus    String   @default("PENDING") @map("result_status") // PENDING, PASSED, FAILED, CONDITIONAL
+  metricsJson     String   @map("metrics_json")
+  recommendations String?
+  certificateRef  String?  @map("certificate_ref")
+  attachmentUrl   String?  @map("attachment_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  project   NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  prototype Prototype? @relation(fields: [prototypeId], references: [id], onDelete: SetNull)
+  tester    User       @relation("LabTester", fields: [testedBy], references: [id])
+
+  @@map("lab_tests_certifications")
+}
+
+// ============================================================================
+// DOMAIN 4: EVENT, UMPAN BALIK, FORUM, EVALUASI & AUDIT (9 TABEL)
+// ============================================================================
+
+model PolicyAnnouncement {
+  id               String    @id @default(uuid())
+  authorId         String    @map("author_id")
+  category         String // POLICY, INCENTIVE, BROADCAST, REGULATION
+  title            String
+  content          String
+  sector           String?
+  incentiveQuota   String?   @map("incentive_quota")
+  applicationsJson String    @default("[]") @map("applications_json")
+  deadlineAt       DateTime? @map("deadline_at")
+  isPinned         Boolean   @default(false) @map("is_pinned")
+  status           String    @default("PUBLISHED") // PUBLISHED, CLOSED
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("policy_announcements")
+}
+
+model Event {
+  id          String    @id @default(uuid())
+  projectId   String?   @map("project_id")
+  organizerId String    @map("organizer_id")
+  title       String
+  description String
+  location    String
+  eventDate   DateTime  @map("event_date")
+  quota       Int       @default(100)
+  status      String    @default("UPCOMING") // UPCOMING, ONGOING, COMPLETED
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  project       NpdProject?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  organizer     User                @relation(fields: [organizerId], references: [id])
+  registrations EventRegistration[]
+
+  @@map("events")
+}
+
+model EventRegistration {
+  id               String   @id @default(uuid())
+  eventId          String   @map("event_id")
+  userId           String   @map("user_id")
+  ticketCode       String   @unique @map("ticket_code")
+  attendanceStatus String   @default("REGISTERED") @map("attendance_status") // REGISTERED, ATTENDED, CANCELLED
+  registeredAt     DateTime @default(now()) @map("registered_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("event_registrations")
+}
+
+model Feedback {
+  id               String    @id @default(uuid())
+  projectId        String?   @map("project_id")
+  conceptTestId    String?   @map("concept_test_id")
+  feedbackType     String    @map("feedback_type") // CONCEPT_RESPONSE, MARKET_RESPONSE, POST_LAUNCH_REVIEW, MCE_SURVEY
+  respondentHash   String    @map("respondent_hash") // Salted SHA-256 hash for anonymization
+  respondentRole   String    @map("respondent_role")
+  rating           Int? // 1..5
+  convertedToBuy   Boolean?  @map("converted_to_buy")
+  answersJson      String    @map("answers_json")
+  comment          String?
+  moderatedStatus  String    @default("VISIBLE") @map("moderated_status") // VISIBLE, MODERATED
+  moderationReason String?   @map("moderation_reason")
+  moderatedBy      String?   @map("moderated_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  project     NpdProject?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  conceptTest ConceptTest? @relation(fields: [conceptTestId], references: [id], onDelete: SetNull)
+  moderator   User?        @relation("FeedbackModerator", fields: [moderatedBy], references: [id])
+
+  @@map("feedback")
+}
+
+model NpdPerformanceMetric {
+  id                    String   @id @default(uuid())
+  projectId             String   @unique @map("project_id")
+  evaluatedBy           String   @map("evaluated_by")
+  timeToMarketDays      Int      @map("time_to_market_days")
+  scoreTimeToMarket     Float    @map("score_time_to_market") // 1..5
+  scoreCostEfficiency   Float    @map("score_cost_efficiency") // 1..5
+  scoreProductQuality   Float    @map("score_product_quality") // 1..5
+  scoreMarketAcceptance Float    @map("score_market_acceptance") // 1..5
+  overallNpdScore       Float    @map("overall_npd_score") // Auto avg of 4 dimensions
+  mceAvgIndex           Float    @map("mce_avg_index")
+  summaryNotes          String?  @map("summary_notes")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  project   NpdProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  evaluator User       @relation("PerformanceEvaluator", fields: [evaluatedBy], references: [id])
+
+  @@map("npd_performance_metrics")
+}
+
+model ForumThread {
+  id         String    @id @default(uuid())
+  projectId  String?   @map("project_id")
+  stageNo    Int?      @map("stage_no")
+  threadType String    @map("thread_type") // SUPPLY_PUBLIC, PROJECT_INTERNAL
+  title      String
+  authorId   String    @map("author_id")
+  isPinned   Boolean   @default(false) @map("is_pinned")
+  status     String    @default("OPEN") // OPEN, CLOSED
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  project NpdProject? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User        @relation(fields: [authorId], references: [id])
+  posts   ForumPost[]
+
+  @@map("forum_threads")
+}
+
+model ForumPost {
+  id               String    @id @default(uuid())
+  threadId         String    @map("thread_id")
+  authorId         String    @map("author_id")
+  content          String
+  moderationReason String?   @map("moderation_reason")
+  moderatedBy      String?   @map("moderated_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  thread    ForumThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User        @relation("PostAuthor", fields: [authorId], references: [id])
+  moderator User?       @relation("PostModerator", fields: [moderatedBy], references: [id])
+
+  @@map("forum_posts")
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  projectId      String?  @map("project_id")
+  notifType      String   @map("notif_type") // SLA_ALERT, INVITATION, GATE_DECISION, VERIFICATION, BROADCAST, FORUM
+  title          String
+  message        String
+  isRead         Boolean  @default(false) @map("is_read")
+  emailSimulated Boolean  @default(true) @map("email_simulated")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project NpdProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+}
+
+// Immutable / Append-Only Audit Log (tanpa updated_at & deleted_at)
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?  @map("actor_id")
+  actorRole   String?  @map("actor_role")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  projectId   String?  @map("project_id")
+  httpStatus  Int      @default(200) @map("http_status")
+  method      String   @default("POST")
+  path        String   @default("/")
+  detailsJson String   @default("{}") @map("details_json")
+  ipAddress   String   @default("127.0.0.1") @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
