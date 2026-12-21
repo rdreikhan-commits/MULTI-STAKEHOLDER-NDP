@@ -167,7 +167,7 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
             <div className="flex items-center gap-3.5">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 p-1.5 backdrop-blur-sm">
                 <img
-                  src="/uii-logo.svg"
+                  src="/uii-logo.png"
                   alt="Logo Universitas Islam Indonesia"
                   className="h-full w-full object-contain"
                 />
@@ -221,7 +221,7 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
           <div className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
             <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#F8FAFC] px-3.5 py-2.5">
               <img
-                src="/uii-logo.svg"
+                src="/uii-logo.png"
                 alt="Logo UII"
                 className="h-9 w-9 shrink-0 object-contain"
               />
@@ -531,7 +531,7 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
 
           <div className="flex items-center gap-2.5 lg:w-52">
             <img
-              src="/uii-logo.svg"
+              src="/uii-logo.png"
               alt="Logo UII"
               className="h-8 w-8 shrink-0 object-contain"
             />

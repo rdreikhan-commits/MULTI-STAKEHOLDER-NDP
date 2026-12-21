@@ -1523,6 +1523,11 @@ export function MaterialsCatalogView({
   const [catFilter, setCatFilter] = useState("ALL");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [selectedMat, setSelectedMat] = useState<any | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [umkmProjects, setUmkmProjects] = useState<any[]>([]);
+  const [orderProjectId, setOrderProjectId] = useState("");
+  const [orderQty, setOrderQty] = useState("100");
+  const [ordering, setOrdering] = useState(false);
   const [matName, setMatName] = useState("");
   const [matCat, setMatCat] = useState("Kulit Jadi");
   const [matSpec, setMatSpec] = useState("");
@@ -1534,10 +1539,21 @@ export function MaterialsCatalogView({
     const reqs: Promise<Response>[] = [fetch(`/api/materials${mine}`)];
     if (currentUser.roleCode === "ROLE_SUPPLIER") {
       reqs.push(fetch("/api/supplier/contracts"));
+    } else if (currentUser.roleCode === "ROLE_UMKM") {
+      reqs.push(fetch("/api/projects"));
     }
-    const [rMat, rCon] = await Promise.all(reqs);
+    const [rMat, rExtra] = await Promise.all(reqs);
     if (rMat.ok) setMaterials((await rMat.json()).materials || []);
-    if (rCon?.ok) setContracts((await rCon.json()).contracts || []);
+    if (currentUser.roleCode === "ROLE_SUPPLIER" && rExtra?.ok) {
+      setContracts((await rExtra.json()).contracts || []);
+    }
+    if (currentUser.roleCode === "ROLE_UMKM" && rExtra?.ok) {
+      const pList = ((await rExtra.json()).projects || []).filter(
+        (p: { status: string }) => p.status === "ACTIVE"
+      );
+      setUmkmProjects(pList);
+      if (pList[0]) setOrderProjectId((prev) => prev || pList[0].id);
+    }
   }, [currentUser.roleCode]);
 
   useEffect(() => {
@@ -1916,6 +1932,67 @@ export function MaterialsCatalogView({
                   {selectedMat.supplier?.stakeholderProfile?.districtRegency || "Kab. Garut"}
                 </div>
               </div>
+              {currentUser.roleCode === "ROLE_UMKM" && umkmProjects.length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-3">
+                  <div className="text-[11px] font-bold text-[#1D63ED]">
+                    Ajukan Pesanan / Kontrak Pasokan ke Proyek NPD
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <select
+                      value={orderProjectId}
+                      onChange={(e) => setOrderProjectId(e.target.value)}
+                      className="rounded-lg border border-[#DCE3EE] bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
+                    >
+                      {umkmProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.projectCode} — {p.title}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      value={orderQty}
+                      onChange={(e) => setOrderQty(e.target.value)}
+                      placeholder={`Qty (${selectedMat.unit})`}
+                      className="font-mono-num rounded-lg border border-[#DCE3EE] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={ordering || !orderProjectId}
+                    onClick={async () => {
+                      setOrdering(true);
+                      try {
+                        await fetch(`/api/projects/${orderProjectId}/members`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ userId: selectedMat.supplierId }),
+                        });
+                        const res = await fetch(`/api/projects/${orderProjectId}/collaborate`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            targetRole: "ROLE_SUPPLIER",
+                            message: `Permintaan pesanan & kontrak pasokan material "${selectedMat.name}" (${selectedMat.materialCode}) sebanyak ${orderQty} ${selectedMat.unit}. Mohon kirim penawaran/komitmen di Tahap 4/7.`,
+                          }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) return onNotify(json.error || "Gagal ajukan pesanan.", "error");
+                        onNotify(
+                          `Permintaan pasokan "${selectedMat.name}" dikirim & Pemasok diundang ke proyek.`,
+                          "success"
+                        );
+                        setSelectedMat(null);
+                      } finally {
+                        setOrdering(false);
+                      }
+                    }}
+                    className="w-full rounded-full bg-[#1D63ED] py-2 text-[11px] font-bold text-white hover:bg-[#154BB8] disabled:opacity-60"
+                  >
+                    {ordering ? "Mengirim Pengajuan..." : "Ajukan Kontrak & Pesan Material"}
+                  </button>
+                </div>
+              )}
               {currentUser.roleCode === "ROLE_SUPPLIER" && selectedMat.supplierId === currentUser.id && (
                 <div className="space-y-2 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-3">
                   <div className="text-[11px] font-bold text-[#1D63ED]">

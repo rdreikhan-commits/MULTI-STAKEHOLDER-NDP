@@ -28,6 +28,7 @@ import {
   FileText,
   Printer,
   Search,
+  Download,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -42,6 +43,7 @@ import { StageStepper, type StageItem } from "./StageStepper";
 import { NPD_STAGES_META, type RoleCode } from "@/lib/constants";
 import { InnovationCertificateModal } from "./InnovationCertificateModal";
 import type { InnovationCertificateData } from "@/lib/certificates";
+import { downloadProjectDocumentPdf } from "@/lib/pdfExport";
 
 interface CurrentUser {
   id: string;
@@ -2845,10 +2847,17 @@ export function ProjectWorkspace({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white hover:bg-[#154BB8]"
+                  onClick={() => downloadProjectDocumentPdf(project)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#063063] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D63ED]"
                 >
-                  <Printer className="h-3.5 w-3.5" /> Cetak / Simpan PDF
+                  <Download className="h-3.5 w-3.5 text-[#F2C200]" /> Unduh PDF (A4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3.5 py-2 text-xs font-bold text-[#475569] hover:bg-[#F8FAFC]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Cetak
                 </button>
                 <button
                   type="button"
@@ -2864,7 +2873,7 @@ export function ProjectWorkspace({
               {/* Kop Dokumen Resmi */}
               <div className="flex items-center justify-between border-b-2 border-[#063063] pb-4">
                 <div className="flex items-center gap-3">
-                  <img src="/uii-logo.svg" alt="Logo UII" className="h-12 w-12 object-contain" />
+                  <img src="/uii-logo.png" alt="Logo UII" className="h-12 w-12 object-contain" />
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-wider text-[#063063]">
                       SIM-NPD UMKM · EKOSISTEM KOLABORASI MULTI-STAKEHOLDER
