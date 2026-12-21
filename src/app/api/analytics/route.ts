@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, forbidWithAudit } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
-import { NPD_STAGES_META, PLS_SEM_EMPIRICAL_MODEL } from "@/lib/constants";
+import { NPD_STAGES_META, PLS_SEM_EMPIRICAL_MODEL, DISSERTATION_MODEL_H1_H6 } from "@/lib/constants";
 
 // M11.1 - M11.4: Kinerja NPD, MCE Survey Index & Macro Ecosystem Dashboard (agg)
 export async function GET() {
@@ -14,6 +14,8 @@ export async function GET() {
     include: {
       stages: true,
       performanceMetric: true,
+      ideas: { where: { deletedAt: null } },
+      labTests: true,
     },
   });
 
@@ -116,6 +118,59 @@ export async function GET() {
         respondentCount: 0,
       };
 
+  const allIdeas = await prisma.idea.findMany({
+    where: { deletedAt: null },
+    select: {
+      sourceType: true,
+      rdFeasibilityScore: true,
+      weightedScore: true,
+      status: true,
+    },
+  });
+
+  const sourceGroups = new Map<string, { count: number; rdSum: number; rdCnt: number; wSum: number; wCnt: number; approved: number }>();
+  for (const i of allIdeas) {
+    const g = sourceGroups.get(i.sourceType) || { count: 0, rdSum: 0, rdCnt: 0, wSum: 0, wCnt: 0, approved: 0 };
+    g.count += 1;
+    if (i.rdFeasibilityScore !== null) {
+      g.rdSum += i.rdFeasibilityScore;
+      g.rdCnt += 1;
+    }
+    if (i.weightedScore !== null) {
+      g.wSum += i.weightedScore;
+      g.wCnt += 1;
+    }
+    if (i.status === "APPROVED") g.approved += 1;
+    sourceGroups.set(i.sourceType, g);
+  }
+
+  const innovationClusters = Array.from(sourceGroups.entries()).map(([sourceType, g]) => ({
+    sourceType,
+    totalIdeas: g.count,
+    approvedIdeas: g.approved,
+    avgRdScore: g.rdCnt ? Number((g.rdSum / g.rdCnt).toFixed(2)) : 0,
+    avgWeightedScore: g.wCnt ? Number((g.wSum / g.wCnt).toFixed(2)) : 0,
+  }));
+
+  const pilotDataset = projects.map((p) => ({
+    projectCode: p.projectCode,
+    title: p.title,
+    sector: p.sector,
+    status: p.status,
+    currentStageNo: p.currentStageNo,
+    ideaCount: p.ideas.length,
+    timeToMarketDays: p.performanceMetric?.timeToMarketDays ?? null,
+    scoreTimeToMarket: p.performanceMetric?.scoreTimeToMarket ?? null,
+    scoreCostEfficiency: p.performanceMetric?.scoreCostEfficiency ?? null,
+    scoreProductQuality: p.performanceMetric?.scoreProductQuality ?? null,
+    scoreMarketAcceptance: p.performanceMetric?.scoreMarketAcceptance ?? null,
+    overallNpdScore: p.performanceMetric?.overallNpdScore ?? null,
+    mceAvgIndex: p.performanceMetric?.mceAvgIndex ?? null,
+    hasInnovationCert:
+      ["LAUNCHED", "CLOSED"].includes(p.status) ||
+      p.labTests.some((l) => l.recordType === "INNOVATION_CERTIFICATE"),
+  }));
+
   return NextResponse.json({
     macroSummary: {
       totalProjects: projects.length,
@@ -128,7 +183,10 @@ export async function GET() {
       mceDimensions,
     },
     projectMetrics: metrics,
+    innovationClusters,
+    pilotDataset,
     empiricalReference: PLS_SEM_EMPIRICAL_MODEL,
+    modelStructure: DISSERTATION_MODEL_H1_H6,
   });
 }
 

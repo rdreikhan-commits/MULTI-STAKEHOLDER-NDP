@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, forbidWithAudit } from "@/lib/rbac";
 import { decryptFinancialField } from "@/lib/crypto";
 import { logAudit, createNotification } from "@/lib/audit";
+import { buildCertificateNumber, buildDigitalSignatureHash } from "@/lib/certificates";
 
 function bumpVersion(current: string): string {
   const match = /^v(\d+)\.(\d+)$/.exec(current);
@@ -24,7 +25,11 @@ export async function POST(
     where: { id },
     include: {
       stages: { orderBy: { stageNo: "asc" } },
-      members: { where: { invitationStatus: "ACCEPTED" } },
+      owner: { include: { umkmProfile: true } },
+      members: {
+        where: { invitationStatus: "ACCEPTED" },
+        include: { user: { include: { role: true, stakeholderProfile: true } } },
+      },
       ideas: { where: { deletedAt: null } },
       screeningCriteria: true,
       concepts: true,
@@ -290,6 +295,61 @@ export async function POST(
         where: { id },
         data: { status: "LAUNCHED", currentStageNo: 7 },
       });
+
+      // Auto-issue TTE Launch & Innovation Protection Certificate (Pra-HKI Daerah)
+      const certAlready = project.labTests.find((l) => l.recordType === "INNOVATION_CERTIFICATE");
+      if (!certAlready) {
+        const signer = await prisma.user.findUnique({
+          where: { id: session.userId },
+          include: { stakeholderProfile: true },
+        });
+        const issuedAtIso = now.toISOString();
+        const certNo = buildCertificateNumber(project.projectCode, now);
+        const digitalSignatureHash = buildDigitalSignatureHash({
+          projectId: project.id,
+          projectCode: project.projectCode,
+          title: project.title,
+          ownerUmkmId: project.ownerUmkmId,
+          verifierId: session.userId,
+          issuedAtIso,
+        });
+
+        await prisma.labTestCertification.create({
+          data: {
+            projectId: project.id,
+            recordType: "INNOVATION_CERTIFICATE",
+            title: `Sertifikat Peluncuran & Pencatatan Inovasi: ${project.title}`,
+            testedBy: session.userId,
+            resultStatus: "PASSED",
+            certificateRef: certNo,
+            metricsJson: JSON.stringify({
+              certificateNumber: certNo,
+              issuedAt: issuedAtIso,
+              verifierId: session.userId,
+              signerName: signer?.fullName || "Verifikator Pemerintah Daerah",
+              signerInstitution:
+                signer?.stakeholderProfile?.institutionName ||
+                "Dinas Koperasi, UKM & Perindustrian Kab. Garut",
+              digitalSignatureHash,
+              collaborators: project.members.map((m) => ({
+                name: m.user.fullName,
+                roleName: m.user.role.name,
+                institution: m.user.stakeholderProfile?.institutionName || "Mitra Ekosistem",
+              })),
+            }),
+            recommendations:
+              "Sertifikat resmi peluncuran produk & pencatatan prioritas karya inovasi kolaboratif bertanda tangan elektronik Pemerintah Daerah.",
+          },
+        });
+
+        await createNotification({
+          userId: project.ownerUmkmId,
+          projectId: id,
+          notifType: "VERIFICATION",
+          title: `Sertifikat TTE Terbit (${certNo})`,
+          message: `Produk "${project.title}" resmi diluncurkan oleh Pemerintah dan memperoleh Sertifikat Inovasi TTE ${certNo}.`,
+        });
+      }
     }
   } else if (decision === "HOLD") {
     await prisma.npdProject.update({

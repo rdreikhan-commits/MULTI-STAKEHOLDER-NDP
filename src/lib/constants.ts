@@ -211,3 +211,58 @@ export const MCE_ITEMS = [
   { key: "knowledge_sharing", label: "Transfer pengetahuan, teknologi, dan umpan balik pasar terintegrasi ke produk" },
   { key: "satisfaction", label: "Kepuasan keseluruhan terhadap efektivitas ekosistem kolaborasi digital" },
 ];
+
+export const DISSERTATION_MODEL_H1_H6 = {
+  hypotheses: [
+    {
+      code: "H1",
+      construct: "Government Involvement",
+      tableCode: "X3",
+      target: "Collaborative NPD",
+      indicators: ["Dukungan pelatihan", "Insentif dan program pendanaan", "Akses pasar dan kemitraan"],
+      platformFeature: "Kebijakan & Insentif, Event Daerah, Verifikasi Legalitas & Izin TTE",
+    },
+    {
+      code: "H2",
+      construct: "Akademisi (Academic Involvement)",
+      tableCode: "X4",
+      target: "Collaborative NPD",
+      indicators: ["Kolaborasi riset", "Transfer pengetahuan", "Bimbingan teknis R&D"],
+      platformFeature: "Bank Ide & Tren, Uji Konsep, Strategi Pemasaran, Uji Mutu Lab & Klaster R&D",
+    },
+    {
+      code: "H3",
+      construct: "UKM Internal Capabilities",
+      tableCode: "X5",
+      target: "Collaborative NPD",
+      indicators: ["Kompetensi SDM", "Infrastruktur digital", "Budaya inovasi"],
+      platformFeature: "Orchestrator Proyek NPD, Kalkulator HPP/BEP Enkripsi, Stage-Gate 1–6",
+    },
+    {
+      code: "H4",
+      construct: "Supplier Involvement",
+      tableCode: "X1",
+      target: "Collaborative NPD",
+      indicators: ["Keterlibatan dalam desain", "Penyediaan teknologi/material baru", "Komitmen waktu & kualitas"],
+      platformFeature: "Katalog Material Real-Time, Penawaran MOQ Terisolasi, Sampel & Kontrak Pasokan",
+    },
+    {
+      code: "H5",
+      construct: "Customer Involvement",
+      tableCode: "X2",
+      target: "Collaborative NPD",
+      indicators: ["Partisipasi pengujian produk", "Penyampaian umpan balik", "Keterlibatan ideasi"],
+      platformFeature: "Co-Creation Ide, Survei Uji Konsep & Uji Pasar Mobile, Ulasan Katalog Rilis",
+    },
+  ],
+  mediation: {
+    code: "Z",
+    construct: "Collaborative NPD (MCE)",
+    indicators: ["Co-creation antar stakeholder", "Pengambilan keputusan bersama", "Koordinasi dan komunikasi lintas aktor"],
+  },
+  dependent: {
+    code: "H6 / Y",
+    construct: "NPD Performance",
+    indicators: ["Time to market", "Kualitas produk baru", "Keberhasilan pasar", "Efisiensi biaya"],
+  },
+};

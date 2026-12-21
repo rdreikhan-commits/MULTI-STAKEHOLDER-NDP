@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   ChevronDown,
 } from "lucide-react";
+import { ProfileView } from "./ProfileView";
 import { OFFICIAL_ROLES, type RoleCode } from "@/lib/constants";
 import { ProjectWorkspace } from "./ProjectWorkspace";
 import {
@@ -371,10 +372,16 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                 >
                   {OFFICIAL_ROLES.map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.shortLabel}
+                      {r.name}
                     </option>
                   ))}
                 </select>
+                <div className="rounded-xl bg-[#EFF6FF] px-3 py-2 text-[11px] text-[#1D63ED]">
+                  {OFFICIAL_ROLES.find((r) => r.code === regRole)?.description}{" "}
+                  {regRole === "ROLE_KONSUMEN"
+                    ? "(Akun Konsumen langsung aktif.)"
+                    : "(Menunggu verifikasi Pemerintah [Adm].)"}
+                </div>
                 <input
                   required
                   value={regName}
@@ -401,13 +408,33 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                 <input
                   value={regOrg}
                   onChange={(e) => setRegOrg(e.target.value)}
-                  placeholder="Nama Usaha / Institusi"
+                  placeholder={
+                    regRole === "ROLE_UMKM"
+                      ? "Nama Usaha UMKM (mis. CV Kulit Sukaregang)"
+                      : regRole === "ROLE_AKADEMISI"
+                        ? "Nama Kampus / Lembaga Riset (mis. FTI UII)"
+                        : regRole === "ROLE_SUPPLIER"
+                          ? "Nama Perusahaan Pemasok"
+                          : regRole === "ROLE_PEMERINTAH"
+                            ? "Nama Instansi / Dinas Daerah"
+                            : "Komunitas / Domisili (opsional)"
+                  }
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
                 />
                 <input
                   value={regDocNo}
                   onChange={(e) => setRegDocNo(e.target.value)}
-                  placeholder="Nomor NIB / NIDN / NIP / SIUP / KTP"
+                  placeholder={
+                    regRole === "ROLE_UMKM"
+                      ? "Nomor NIB"
+                      : regRole === "ROLE_AKADEMISI"
+                        ? "Nomor NIDN / NIP Dosen"
+                        : regRole === "ROLE_SUPPLIER"
+                          ? "Nomor SIUP / NIB Pemasok"
+                          : regRole === "ROLE_PEMERINTAH"
+                            ? "Nomor NIP / Surat Tugas"
+                            : "Nomor KTP / Identitas (opsional)"
+                  }
                   className="font-mono-num w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
                 />
                 <button
@@ -584,14 +611,19 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
             )}
           </div>
 
-          <div className="hidden items-center gap-2 pl-1 sm:flex">
-            <span className="text-xs font-medium text-[#475569]">
-              {String(user.fullName).split(" ")[0]}
-            </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1D63ED] text-xs font-bold text-white">
+          <button
+            type="button"
+            onClick={() => navigateTo("profile")}
+            className="flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] py-1 pl-1.5 pr-3 transition hover:border-[#1D63ED] hover:bg-white"
+            title="Buka Profil Saya"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1D63ED] text-xs font-bold text-white">
               {userInitial}
             </div>
-          </div>
+            <span className="hidden text-xs font-semibold text-[#0F172A] sm:inline">
+              {String(user.fullName).split(" ")[0]}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -1071,48 +1103,12 @@ export function AppShell({ demoMode }: { demoMode: boolean }) {
                       <GovAdminView initialSection="verify" onNotify={notify} />
                     )}
                     {impactSubTab === "profile" && (
-                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                          <h2 className="text-base font-semibold text-[#0F172A]">Profil Akun</h2>
-                          <div className="mt-3 space-y-2 text-xs">
-                            <div>
-                              <strong>Nama:</strong> {user.fullName}
-                            </div>
-                            <div>
-                              <strong>Email:</strong> {user.email}
-                            </div>
-                            <div>
-                              <strong>Peran:</strong> {user.role.name}
-                            </div>
-                            {user.umkmProfile && (
-                              <div className="mt-2 rounded-xl bg-white p-3">
-                                <div>Usaha: {user.umkmProfile.businessName}</div>
-                                <div>NIB: {user.umkmProfile.nibNumber}</div>
-                              </div>
-                            )}
-                            {user.stakeholderProfile && (
-                              <div className="mt-2 rounded-xl bg-white p-3">
-                                <div>Institusi: {user.stakeholderProfile.institutionName}</div>
-                                <div>
-                                  {user.stakeholderProfile.identifierType}:{" "}
-                                  {user.stakeholderProfile.identifierNumber}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-                          <h2 className="text-base font-semibold text-[#0F172A]">Notifikasi</h2>
-                          <div className="mt-3 space-y-2">
-                            {notifications.map((n) => (
-                              <div key={n.id} className="rounded-xl bg-white p-3 text-xs">
-                                <div className="font-semibold text-[#1D63ED]">{n.title}</div>
-                                <p className="mt-0.5 text-[#475569]">{n.message}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
+                      <ProfileView
+                        user={user}
+                        notifications={notifications}
+                        onProfileSaved={loadSession}
+                        onNotify={notify}
+                      />
                     )}
                   </div>
                 );

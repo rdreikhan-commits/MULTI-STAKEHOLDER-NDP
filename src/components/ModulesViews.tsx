@@ -32,6 +32,7 @@ import {
   Clock,
   Leaf,
   ChevronDown,
+  Download,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -48,6 +49,8 @@ import {
   Radar,
 } from "recharts";
 import { MCE_ITEMS, OFFICIAL_ROLES, type RoleCode } from "@/lib/constants";
+import { InnovationCertificateModal } from "./InnovationCertificateModal";
+import type { InnovationCertificateData } from "@/lib/certificates";
 
 interface CurrentUser {
   id: string;
@@ -1514,6 +1517,8 @@ export function MaterialsCatalogView({
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [materials, setMaterials] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [contracts, setContracts] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [catFilter, setCatFilter] = useState("ALL");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1526,8 +1531,13 @@ export function MaterialsCatalogView({
 
   const load = useCallback(async () => {
     const mine = currentUser.roleCode === "ROLE_SUPPLIER" ? "?mine=true" : "";
-    const res = await fetch(`/api/materials${mine}`);
-    if (res.ok) setMaterials((await res.json()).materials || []);
+    const reqs: Promise<Response>[] = [fetch(`/api/materials${mine}`)];
+    if (currentUser.roleCode === "ROLE_SUPPLIER") {
+      reqs.push(fetch("/api/supplier/contracts"));
+    }
+    const [rMat, rCon] = await Promise.all(reqs);
+    if (rMat.ok) setMaterials((await rMat.json()).materials || []);
+    if (rCon?.ok) setContracts((await rCon.json()).contracts || []);
   }, [currentUser.roleCode]);
 
   useEffect(() => {
@@ -1906,6 +1916,39 @@ export function MaterialsCatalogView({
                   {selectedMat.supplier?.stakeholderProfile?.districtRegency || "Kab. Garut"}
                 </div>
               </div>
+              {currentUser.roleCode === "ROLE_SUPPLIER" && selectedMat.supplierId === currentUser.id && (
+                <div className="space-y-2 rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-3">
+                  <div className="text-[11px] font-bold text-[#1D63ED]">
+                    Perbarui Status Stok Real-Time
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["AVAILABLE", "LIMITED", "OUT_OF_STOCK"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/materials", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ materialId: selectedMat.id, stockStatus: st }),
+                          });
+                          if (!res.ok) return onNotify("Gagal ubah status stok.", "error");
+                          onNotify(`Stok material diperbarui: ${st}`, "success");
+                          setSelectedMat({ ...selectedMat, stockStatus: st });
+                          load();
+                        }}
+                        className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                          selectedMat.stockStatus === st
+                            ? "bg-[#1D63ED] text-white"
+                            : "bg-white text-[#475569]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedMat(null)}
@@ -1914,6 +1957,55 @@ export function MaterialsCatalogView({
                 Tutup Detail
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Supplier Contracts & Supply Commitments Real-Time */}
+      {currentUser.roleCode === "ROLE_SUPPLIER" && (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
+              <Package className="h-4 w-4 text-[#D9AC00]" />
+              <span>Kontrak & Komitmen Pasokan Aktif</span>
+            </div>
+            <span className="font-mono-num rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D63ED]">
+              {contracts.length} Penawaran
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {contracts.length === 0 ? (
+              <div className="rounded-xl bg-[#F8FAFC] p-4 text-xs text-[#64748B] md:col-span-2">
+                Belum ada komitmen pasokan proyek. Kirim penawaran pada Tahap 4 / Tahap 7 proyek.
+              </div>
+            ) : (
+              contracts.map((c) => (
+                <div key={c.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-num font-bold text-[#1D63ED]">
+                      {c.project?.projectCode} · {c.quoteType}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        c.status === "ACCEPTED"
+                          ? "bg-[#DCFCE7] text-[#15803D]"
+                          : "bg-[#FEF8D6] text-[#B45309]"
+                      }`}
+                    >
+                      {c.status}
+                    </span>
+                  </div>
+                  <div className="mt-1 font-semibold text-[#0F172A]">{c.project?.title}</div>
+                  <div className="font-mono-num mt-1 text-[11px] text-[#475569]">
+                    Rp {Number(c.unitPrice).toLocaleString("id-ID")} · MOQ {c.moq} · Lead {c.leadTimeDays} hr
+                    {c.monthlyCapacity ? ` · Kapasitas ${c.monthlyCapacity}/bln` : ""}
+                  </div>
+                  {c.deliverySchedule && (
+                    <div className="mt-1 text-[11px] text-[#64748B]">Jadwal: {c.deliverySchedule}</div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -2210,10 +2302,16 @@ export function ReleasedCatalogView({
   const [launchedProjects, setLaunchedProjects] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [reviews, setReviews] = useState<any[]>([]);
+  const [certificates, setCertificates] = useState<InnovationCertificateData[]>([]);
+  const [activeCertificate, setActiveCertificate] = useState<InnovationCertificateData | null>(null);
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
-    const [r1, r2] = await Promise.all([fetch("/api/feedback"), fetch("/api/projects")]);
+    const [r1, r2, r3] = await Promise.all([
+      fetch("/api/feedback"),
+      fetch("/api/projects"),
+      fetch("/api/certificates"),
+    ]);
     if (r1.ok) {
       setReviews(
         ((await r1.json()).feedbacks || []).filter(
@@ -2223,8 +2321,13 @@ export function ReleasedCatalogView({
     }
     if (r2.ok) {
       setLaunchedProjects(
-        ((await r2.json()).projects || []).filter((p: { status: string }) => p.status === "LAUNCHED")
+        ((await r2.json()).projects || []).filter((p: { status: string }) =>
+          ["LAUNCHED", "CLOSED"].includes(p.status)
+        )
       );
+    }
+    if (r3.ok) {
+      setCertificates((await r3.json()).certificates || []);
     }
   }, []);
 
@@ -2260,6 +2363,19 @@ export function ReleasedCatalogView({
               </div>
               <h3 className="mt-2 text-base font-bold text-[#0F172A]">{p.title}</h3>
               <p className="mt-1 text-xs text-[#475569]">{p.description}</p>
+              {(() => {
+                const cert = certificates.find((c) => c.projectId === p.id);
+                if (!cert) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveCertificate(cert)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#063063]/20 bg-[#FEF8D6] px-3 py-1.5 text-[11px] font-bold text-[#063063] hover:bg-[#F2C200]/40"
+                  >
+                    <Award className="h-3.5 w-3.5" /> Sertifikat Inovasi TTE · {cert.certificateNumber}
+                  </button>
+                );
+              })()}
               {currentUser.roleCode === "ROLE_KONSUMEN" && (
                 <div className="mt-3 flex gap-2 border-t border-[#E2E8F0] pt-3">
                   <input
@@ -2335,6 +2451,11 @@ export function ReleasedCatalogView({
           </div>
         ))}
       </div>
+
+      <InnovationCertificateModal
+        certificate={activeCertificate}
+        onClose={() => setActiveCertificate(null)}
+      />
     </div>
   );
 }
@@ -2553,7 +2674,7 @@ export function AnalyticsAndMceView({
     );
   }
 
-  const { macroSummary, projectMetrics, empiricalReference } = analytics;
+  const { macroSummary, projectMetrics, empiricalReference, innovationClusters, pilotDataset, modelStructure } = analytics;
   const radarData = [
     { dim: "Kecepatan", score: macroSummary.avgDimensions.timeToMarket },
     { dim: "Biaya", score: macroSummary.avgDimensions.costEfficiency },
@@ -2579,13 +2700,53 @@ export function AnalyticsAndMceView({
         />
 
         {(canViewMacro || canEditNpdPerf) && (
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-bold text-[#1D63ED] hover:bg-[#F8FAFC]"
-          >
-            <Printer className="h-4 w-4" /> Cetak PDF
-          </button>
+          <div className="no-print flex flex-wrap items-center gap-2">
+            {canViewMacro && Array.isArray(pilotDataset) && pilotDataset.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const header = [
+                    "projectCode",
+                    "title",
+                    "sector",
+                    "status",
+                    "currentStageNo",
+                    "ideaCount",
+                    "timeToMarketDays",
+                    "scoreTimeToMarket",
+                    "scoreCostEfficiency",
+                    "scoreProductQuality",
+                    "scoreMarketAcceptance",
+                    "overallNpdScore",
+                    "mceAvgIndex",
+                    "hasInnovationCert",
+                  ];
+                  const rows = pilotDataset.map((r: Record<string, unknown>) =>
+                    header.map((k) => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(",")
+                  );
+                  const csv = [header.join(","), ...rows].join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "sim-npd-pilot-test-dataset.csv";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  onNotify("Dataset Pilot Test & Triangulasi berhasil diunduh (CSV).", "success");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white hover:bg-[#154BB8]"
+              >
+                <Download className="h-4 w-4" /> Unduh CSV Pilot Test
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-bold text-[#1D63ED] hover:bg-[#F8FAFC]"
+            >
+              <Printer className="h-4 w-4" /> Cetak PDF
+            </button>
+          </div>
         )}
       </div>
 
@@ -2897,49 +3058,143 @@ export function AnalyticsAndMceView({
         );
       })()}
 
-      {/* TAB: MODEL RISET PLS-SEM & DEMATEL (KHUSUS AKADEMISI & PEMERINTAH) */}
+      {/* TAB: MODEL RISET PLS-SEM, KLASTER R&D & H1-H6 (KHUSUS AKADEMISI & PEMERINTAH) */}
       {tab === "model" && canViewMacro && (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-          <h3 className="text-sm font-bold text-[#1D63ED]">
-            Referensi Model Empiris (PLS-SEM & DEMATEL)
-          </h3>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#1D63ED]">
-                  <th className="p-2.5">Aktor</th>
-                  <th className="p-2.5">β Langsung</th>
-                  <th className="p-2.5">t (p)</th>
-                  <th className="p-2.5">DEMATEL (D+R / D−R)</th>
-                  <th className="p-2.5">Kelompok</th>
-                </tr>
-              </thead>
-              <tbody>
+        <div className="space-y-4">
+          {/* Klasterisasi Inovasi & R&D */}
+          {Array.isArray(innovationClusters) && innovationClusters.length > 0 && (
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+              <h3 className="text-sm font-bold text-[#1D63ED]">
+                Klasterisasi Inovasi & Analisis R&D Ekosistem
+              </h3>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                {empiricalReference.stakeholders.map((s: any) => (
-                  <tr key={s.code} className="border-b border-[#E2E8F0]/60">
-                    <td className="p-2.5 font-bold text-[#0F172A]">
-                      {s.code} · {s.role}
-                    </td>
-                    <td className="font-mono-num p-2.5">{s.betaDirect.toFixed(3)}</td>
-                    <td className="font-mono-num p-2.5">
-                      {s.tStat.toFixed(3)} ({s.pValue})
-                    </td>
-                    <td className="font-mono-num p-2.5">
-                      {s.dematelDPlusR.toFixed(3)} /{" "}
-                      {s.dematelDMinusR > 0
-                        ? `+${s.dematelDMinusR.toFixed(3)}`
-                        : s.dematelDMinusR.toFixed(3)}
-                    </td>
-                    <td className="p-2.5">{s.dematelGroup}</td>
-                  </tr>
+                {innovationClusters.map((c: any) => (
+                  <div
+                    key={c.sourceType}
+                    className="rounded-2xl border border-[#DCE3EE] bg-[#F8FAFC] p-3.5 text-xs"
+                  >
+                    <div className="font-mono-num text-[10px] font-bold uppercase text-[#1D63ED]">
+                      {c.sourceType}
+                    </div>
+                    <div className="font-mono-num mt-1 text-xl font-extrabold text-[#0F172A]">
+                      {c.totalIdeas} Ide
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#475569]">
+                      Lolos: <strong>{c.approvedIdeas}</strong> · R&D:{" "}
+                      <strong className="font-mono-num">{c.avgRdScore}/5</strong> · Skor:{" "}
+                      <strong className="font-mono-num">{c.avgWeightedScore}</strong>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </div>
+          )}
+
+          {/* Model Teoritis H1-H6 & Indikator Tabel 2-4 Disertasi */}
+          {modelStructure && (
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+              <h3 className="text-sm font-bold text-[#1D63ED]">
+                Model Teoritis Disertasi (H1–H6) & Indikator Operasional
+              </h3>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#1D63ED]">
+                      <th className="p-2.5">Jalur / Kode</th>
+                      <th className="p-2.5">Variabel / Konstruk</th>
+                      <th className="p-2.5">Indikator Operasional (Tabel 2–4)</th>
+                      <th className="p-2.5">Realisasi Fitur di SIM-NPD</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                    {modelStructure.hypotheses.map((h: any) => (
+                      <tr key={h.code} className="border-b border-[#E2E8F0]/60">
+                        <td className="font-mono-num p-2.5 font-bold text-[#1D63ED]">
+                          {h.code} ({h.tableCode})
+                        </td>
+                        <td className="p-2.5 font-semibold text-[#0F172A]">{h.construct}</td>
+                        <td className="p-2.5 text-[#475569]">{h.indicators.join(", ")}</td>
+                        <td className="p-2.5 text-[#0F172A]">{h.platformFeature}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-b border-[#E2E8F0]/60 bg-[#EFF6FF]/40">
+                      <td className="font-mono-num p-2.5 font-bold text-[#1D63ED]">
+                        Mediasi ({modelStructure.mediation.code})
+                      </td>
+                      <td className="p-2.5 font-semibold text-[#0F172A]">
+                        {modelStructure.mediation.construct}
+                      </td>
+                      <td className="p-2.5 text-[#475569]">
+                        {modelStructure.mediation.indicators.join(", ")}
+                      </td>
+                      <td className="p-2.5 text-[#0F172A]">
+                        Ruang Kolaborasi 5 Aktor, Stage-Gate 1–7, Survei MCE
+                      </td>
+                    </tr>
+                    <tr className="bg-[#DCFCE7]/30">
+                      <td className="font-mono-num p-2.5 font-bold text-[#15803D]">
+                        {modelStructure.dependent.code}
+                      </td>
+                      <td className="p-2.5 font-semibold text-[#0F172A]">
+                        {modelStructure.dependent.construct}
+                      </td>
+                      <td className="p-2.5 text-[#475569]">
+                        {modelStructure.dependent.indicators.join(", ")}
+                      </td>
+                      <td className="p-2.5 text-[#0F172A]">
+                        Evaluasi 4 Dimensi NPD, Sertifikat TTE Peluncuran, Rekap SmartPLS
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+            <h3 className="text-sm font-bold text-[#1D63ED]">
+              Referensi Model Empiris (PLS-SEM & DEMATEL)
+            </h3>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#1D63ED]">
+                    <th className="p-2.5">Aktor</th>
+                    <th className="p-2.5">β Langsung</th>
+                    <th className="p-2.5">t (p)</th>
+                    <th className="p-2.5">DEMATEL (D+R / D−R)</th>
+                    <th className="p-2.5">Kelompok</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                  {empiricalReference.stakeholders.map((s: any) => (
+                    <tr key={s.code} className="border-b border-[#E2E8F0]/60">
+                      <td className="p-2.5 font-bold text-[#0F172A]">
+                        {s.code} · {s.role}
+                      </td>
+                      <td className="font-mono-num p-2.5">{s.betaDirect.toFixed(3)}</td>
+                      <td className="font-mono-num p-2.5">
+                        {s.tStat.toFixed(3)} ({s.pValue})
+                      </td>
+                      <td className="font-mono-num p-2.5">
+                        {s.dematelDPlusR.toFixed(3)} /{" "}
+                        {s.dematelDMinusR > 0
+                          ? `+${s.dematelDMinusR.toFixed(3)}`
+                          : s.dematelDMinusR.toFixed(3)}
+                      </td>
+                      <td className="p-2.5">{s.dematelGroup}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 rounded-xl bg-[#FEF8D6] p-3 text-xs text-[#1D63ED]">
+              {empiricalReference.methodologicalNote}
+            </p>
           </div>
-          <p className="mt-3 rounded-xl bg-[#FEF8D6] p-3 text-xs text-[#1D63ED]">
-            {empiricalReference.methodologicalNote}
-          </p>
         </div>
       )}
     </div>
@@ -2953,12 +3208,16 @@ export function GovAdminView({
   initialSection,
   onNotify,
 }: {
-  initialSection?: "verify" | "master" | "broadcast" | "audit";
+  initialSection?: "verify" | "certs" | "master" | "broadcast" | "audit";
   onNotify: NotifyFn;
 }) {
   const [section, setSection] = useState(initialSection || "verify");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [users, setUsers] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [certRecords, setCertRecords] = useState<any[]>([]);
+  const [certificates, setCertificates] = useState<InnovationCertificateData[]>([]);
+  const [activeCertificate, setActiveCertificate] = useState<InnovationCertificateData | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [masterItems, setMasterItems] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2979,10 +3238,12 @@ export function GovAdminView({
   }, [initialSection]);
 
   const load = useCallback(async () => {
-    const [r1, r2, r3] = await Promise.all([
+    const [r1, r2, r3, r4, r5] = await Promise.all([
       fetch("/api/admin/users"),
       fetch("/api/admin/master-data"),
       fetch(`/api/admin/audit-logs?statusFilter=${statusFilter}`),
+      fetch("/api/admin/certifications"),
+      fetch("/api/certificates"),
     ]);
     if (r1.ok) setUsers((await r1.json()).users || []);
     if (r2.ok) setMasterItems((await r2.json()).items || []);
@@ -2991,6 +3252,8 @@ export function GovAdminView({
       setLogs(lJson.logs || []);
       setAlertCount(lJson.alertCount || 0);
     }
+    if (r4.ok) setCertRecords((await r4.json()).records || []);
+    if (r5.ok) setCertificates((await r5.json()).certificates || []);
   }, [statusFilter]);
 
   useEffect(() => {
@@ -2998,9 +3261,13 @@ export function GovAdminView({
   }, [load]);
 
   const pendingUsers = users.filter((u) => u.status === "PENDING_VERIFICATION");
+  const pendingCerts = certRecords.filter(
+    (c) => c.recordType !== "INNOVATION_CERTIFICATE" && c.resultStatus === "PENDING"
+  );
 
-  const govTabs: { id: "verify" | "master" | "broadcast" | "audit"; label: string }[] = [
-    { id: "verify", label: `Verifikasi (${pendingUsers.length})` },
+  const govTabs: { id: "verify" | "certs" | "master" | "broadcast" | "audit"; label: string }[] = [
+    { id: "verify", label: `Verifikasi Akun (${pendingUsers.length})` },
+    { id: "certs", label: `Verifikasi Izin & TTE (${pendingCerts.length})` },
     { id: "master", label: "Peran & Master Data" },
     { id: "broadcast", label: "Broadcast" },
     { id: "audit", label: `Audit Log (${alertCount} Alert)` },
@@ -3014,6 +3281,126 @@ export function GovAdminView({
         options={govTabs}
         onChange={setSection}
       />
+
+      {section === "certs" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
+              <ShieldCheck className="h-4 w-4 text-[#D9AC00]" />
+              <span>Verifikasi Regulasi Halal / SNI / Izin Edar Lintas Proyek</span>
+            </div>
+            <div className="mt-3 space-y-2.5">
+              {certRecords.filter((c) => c.recordType !== "INNOVATION_CERTIFICATE").length === 0 ? (
+                <div className="rounded-xl bg-[#F8FAFC] p-4 text-xs text-[#64748B]">
+                  Belum ada pengajuan sertifikasi regulasi.
+                </div>
+              ) : (
+                certRecords
+                  .filter((c) => c.recordType !== "INNOVATION_CERTIFICATE")
+                  .map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-col justify-between gap-2 rounded-xl border border-[#E2E8F0] p-3.5 text-xs sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono-num font-bold text-[#1D63ED]">
+                            {c.project?.projectCode}
+                          </span>
+                          <span className="font-bold text-[#0F172A]">{c.title}</span>
+                          <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D63ED]">
+                            {c.recordType}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              c.resultStatus === "PASSED"
+                                ? "bg-[#DCFCE7] text-[#15803D]"
+                                : c.resultStatus === "FAILED"
+                                  ? "bg-[#FEE2E2] text-[#B91C1C]"
+                                  : "bg-[#FEF8D6] text-[#B45309]"
+                            }`}
+                          >
+                            {c.resultStatus}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[#64748B]">
+                          {c.project?.owner?.umkmProfile?.businessName || c.project?.owner?.fullName}
+                          {c.certificateRef ? ` · Ref: ${c.certificateRef}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch("/api/admin/certifications", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ recordId: c.id, resultStatus: "PASSED" }),
+                            });
+                            if (res.ok) {
+                              onNotify("Dokumen izin disetujui (PASSED).", "success");
+                              load();
+                            }
+                          }}
+                          className="rounded-lg bg-[#15803D] px-3 py-1.5 text-[11px] font-bold text-white"
+                        >
+                          Setujui (PASSED)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch("/api/admin/certifications", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ recordId: c.id, resultStatus: "FAILED" }),
+                            });
+                            if (res.ok) {
+                              onNotify("Dokumen izin ditandai perlu revisi.", "success");
+                              load();
+                            }
+                          }}
+                          className="rounded-lg bg-[#B91C1C] px-3 py-1.5 text-[11px] font-bold text-white"
+                        >
+                          Tolak
+                        </button>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
+              <Award className="h-4 w-4 text-[#D9AC00]" />
+              <span>Sertifikat Peluncuran & Inovasi Ber-TTE Daerah Terbit ({certificates.length})</span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {certificates.map((cert) => (
+                <div
+                  key={cert.certificateNumber}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] p-3 text-xs"
+                >
+                  <div>
+                    <div className="font-mono-num font-bold text-[#063063]">
+                      {cert.certificateNumber}
+                    </div>
+                    <div className="font-semibold text-[#0F172A]">{cert.productTitle}</div>
+                    <div className="text-[11px] text-[#64748B]">{cert.businessName}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveCertificate(cert)}
+                    className="shrink-0 rounded-full bg-[#1D63ED] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#154BB8]"
+                  >
+                    Lihat TTE (PDF)
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {section === "verify" && (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
@@ -3333,6 +3720,11 @@ export function GovAdminView({
           </div>
         </div>
       )}
+
+      <InnovationCertificateModal
+        certificate={activeCertificate}
+        onClose={() => setActiveCertificate(null)}
+      />
     </div>
   );
 }

@@ -798,6 +798,24 @@ async function main() {
         metricsJson: JSON.stringify({ verifikator: "Pemerintah Kab. Garut", nomorIzin: "SNI-JKT-GRT-2026-018" }),
         recommendations: "Disetujui untuk peluncuran komersial penuh.",
       },
+      {
+        projectId: p3.id,
+        testedBy: pemerintahUser.id,
+        recordType: "INNOVATION_CERTIFICATE",
+        title: "Sertifikat Peluncuran & Pencatatan Inovasi: Jaket Kulit Touring Ringan",
+        certificateRef: "CERT-HKI-NPD-2026-0018-2026",
+        resultStatus: "PASSED",
+        metricsJson: JSON.stringify({
+          certificateNumber: "CERT-HKI-NPD-2026-0018-2026",
+          issuedAt: "2026-11-15T10:00:00.000Z",
+          verifierId: pemerintahUser.id,
+          signerName: pemerintahUser.fullName,
+          signerInstitution: "Dinas Koperasi, UKM, dan Perindustrian Kab. Garut",
+          digitalSignatureHash: "9F4E8A1C72B04D36A19E82D7F45C31E8B092D6F4A17C83E950B2F1D4C6E8A701",
+        }),
+        recommendations:
+          "Sertifikat resmi peluncuran produk & pencatatan karya inovasi kolaboratif bertanda tangan elektronik Pemerintah Daerah.",
+      },
     ],
   });
 

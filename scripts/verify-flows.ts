@@ -376,6 +376,56 @@ async function main() {
   assert.equal(mceOther.status, 201);
   console.log("   OK: MCE survey locks per project (409 on repeat) while allowing other projects.");
 
+  console.log("8. Testing Profile Edit, Auto-Issued TTE Certificate, Gov Cert Console, Supplier Stock & R&D Analytics...");
+  const profGet = await req("/api/auth/profile", {}, umkmCookie);
+  assert.equal(profGet.status, 200);
+  const profPatch = await req(
+    "/api/auth/profile",
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        fullName: profGet.json.user.fullName,
+        phone: "081234567890",
+        districtRegency: "Kabupaten Garut, Jawa Barat",
+      }),
+    },
+    umkmCookie
+  );
+  assert.equal(profPatch.status, 200);
+
+  const certsRes = await req(`/api/certificates?projectId=${p2.id}`, {}, umkmCookie);
+  assert.equal(certsRes.status, 200);
+  assert.ok(certsRes.json.certificates.length >= 1, "Expected auto-issued TTE certificate after Gov Launch ACC");
+  assert.ok(certsRes.json.certificates[0].digitalSignatureHash.length === 64);
+
+  const govCertBlocked = await req("/api/admin/certifications", {}, umkmCookie);
+  assert.equal(govCertBlocked.status, 403);
+  const govCertOk = await req("/api/admin/certifications", {}, govCookie);
+  assert.equal(govCertOk.status, 200);
+  assert.ok(Array.isArray(govCertOk.json.records));
+
+  const matsRes = await req("/api/materials?mine=true", {}, sup1Cookie);
+  assert.equal(matsRes.status, 200);
+  if (matsRes.json.materials?.[0]) {
+    const matUpd = await req(
+      "/api/materials",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ materialId: matsRes.json.materials[0].id, stockStatus: "AVAILABLE" }),
+      },
+      sup1Cookie
+    );
+    assert.equal(matUpd.status, 200);
+  }
+  const supContracts = await req("/api/supplier/contracts", {}, sup1Cookie);
+  assert.equal(supContracts.status, 200);
+  assert.ok(Array.isArray(supContracts.json.contracts));
+
+  assert.ok(Array.isArray(analyticsRes.json.innovationClusters));
+  assert.ok(Array.isArray(analyticsRes.json.pilotDataset));
+  assert.equal(analyticsRes.json.modelStructure.hypotheses.length, 5);
+  console.log("   OK: Profile, TTE Certificate, Gov Console, Supplier Contracts & R&D Analytics verified.");
+
   console.log("\nALL VERIFICATION CHECKS PASSED!");
 }
 

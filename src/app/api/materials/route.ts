@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/rbac";
+import { requireAuth, forbidWithAudit } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 
 export async function GET(req: Request) {
@@ -72,5 +72,64 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Gagal menambahkan material." }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  const { session, errorResponse } = await requireAuth(["ROLE_SUPPLIER"], "PATCH", "/api/materials");
+  if (errorResponse || !session) return errorResponse!;
+
+  try {
+    const { materialId, stockStatus, minOrderQty, unitPriceEst, leadTimeDays } = await req.json();
+    if (!materialId) {
+      return NextResponse.json({ error: "materialId wajib diisi." }, { status: 400 });
+    }
+
+    const existing = await prisma.rawMaterial.findUnique({ where: { id: materialId } });
+    if (!existing || existing.deletedAt) {
+      return NextResponse.json({ error: "Material tidak ditemukan." }, { status: 404 });
+    }
+    if (existing.supplierId !== session.userId) {
+      return forbidWithAudit({
+        actorId: session.userId,
+        actorRole: session.roleCode,
+        action: "MATERIAL_UPDATE_NOT_OWNER",
+        entityType: "RAW_MATERIAL",
+        entityId: materialId,
+        httpStatus: 403,
+        method: "PATCH",
+        path: "/api/materials",
+        message: "Anda hanya dapat memperbarui stok material milik Anda sendiri.",
+      });
+    }
+
+    const updated = await prisma.rawMaterial.update({
+      where: { id: materialId },
+      data: {
+        ...(stockStatus && ["AVAILABLE", "LIMITED", "OUT_OF_STOCK"].includes(stockStatus)
+          ? { stockStatus }
+          : {}),
+        ...(minOrderQty !== undefined ? { minOrderQty: Number(minOrderQty) } : {}),
+        ...(unitPriceEst !== undefined ? { unitPriceEst: Number(unitPriceEst) } : {}),
+        ...(leadTimeDays !== undefined ? { leadTimeDays: Number(leadTimeDays) } : {}),
+      },
+    });
+
+    await logAudit({
+      actorId: session.userId,
+      actorRole: session.roleCode,
+      action: "RAW_MATERIAL_STOCK_UPDATED",
+      entityType: "RAW_MATERIAL",
+      entityId: updated.id,
+      httpStatus: 200,
+      method: "PATCH",
+      path: "/api/materials",
+      details: { stockStatus: updated.stockStatus, minOrderQty: updated.minOrderQty },
+    });
+
+    return NextResponse.json({ material: updated });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: "Gagal memperbarui stok material." }, { status: 500 });
   }
 }

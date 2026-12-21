@@ -36,10 +36,13 @@ body {
     visibility: hidden;
   }
   #official-npd-doc,
-  #official-npd-doc * {
+  #official-npd-doc *,
+  #official-certificate-doc,
+  #official-certificate-doc * {
     visibility: visible !important;
   }
-  #official-npd-doc {
+  #official-npd-doc,
+  #official-certificate-doc {
     position: absolute;
     left: 0;
     top: 0;

@@ -40,6 +40,8 @@ import {
 } from "recharts";
 import { StageStepper, type StageItem } from "./StageStepper";
 import { NPD_STAGES_META, type RoleCode } from "@/lib/constants";
+import { InnovationCertificateModal } from "./InnovationCertificateModal";
+import type { InnovationCertificateData } from "@/lib/certificates";
 
 interface CurrentUser {
   id: string;
@@ -86,6 +88,7 @@ export function ProjectWorkspace({
   const [ideaCapacity, setIdeaCapacity] = useState("100");
   const [ideaAttachment, setIdeaAttachment] = useState("");
   const [docPreviewOpen, setDocPreviewOpen] = useState(false);
+  const [activeCertificate, setActiveCertificate] = useState<InnovationCertificateData | null>(null);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   const [rdScoreMap, setRdScoreMap] = useState<Record<string, Record<string, number>>>({});
@@ -1578,7 +1581,34 @@ export function ProjectWorkspace({
                         className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs sm:col-span-2"
                       />
                       {!isStageLocked && !isArchived && (
-                        <div className="sm:col-span-2">
+                        <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="rounded-lg bg-[#EFF6FF] px-3 py-1.5 text-[11px] font-medium text-[#1D63ED]">
+                            Estimasi otomatis: Laba/unit{" "}
+                            <strong className="font-mono-num">
+                              Rp{" "}
+                              {Math.max(0, Number(sellingPrice || 0) - Number(hpp || 0)).toLocaleString(
+                                "id-ID"
+                              )}
+                            </strong>{" "}
+                            (Margin{" "}
+                            <strong className="font-mono-num">
+                              {Number(sellingPrice) > 0
+                                ? (
+                                    ((Number(sellingPrice) - Number(hpp || 0)) /
+                                      Number(sellingPrice)) *
+                                    100
+                                  ).toFixed(1)
+                                : "0"}
+                              %
+                            </strong>
+                            ) · Omzet BEP{" "}
+                            <strong className="font-mono-num">
+                              Rp{" "}
+                              {(Number(bepUnits || 0) * Number(sellingPrice || 0)).toLocaleString(
+                                "id-ID"
+                              )}
+                            </strong>
+                          </div>
                           <button
                             type="button"
                             disabled={submitting}
@@ -2449,12 +2479,32 @@ export function ProjectWorkspace({
                 )}
 
                 {isStageFinished ? (
-                  <div className="mt-3 rounded-xl bg-[#DCFCE7] p-3 text-xs font-semibold text-[#15803D]">
-                    {project.status === "CLOSED"
-                      ? "✔ Proyek telah dirilis dan selesai (ditutup)."
-                      : project.status === "LAUNCHED"
-                        ? "✔ Produk telah disetujui Pemerintah dan dirilis ke katalog publik."
-                        : "Proyek berstatus arsip (hanya baca)."}
+                  <div className="mt-3 space-y-2.5">
+                    <div className="rounded-xl bg-[#DCFCE7] p-3 text-xs font-semibold text-[#15803D]">
+                      {project.status === "CLOSED"
+                        ? "✔ Proyek telah dirilis dan selesai (ditutup)."
+                        : project.status === "LAUNCHED"
+                          ? "✔ Produk telah disetujui Pemerintah dan dirilis ke katalog publik."
+                          : "Proyek berstatus arsip (hanya baca)."}
+                    </div>
+                    {["LAUNCHED", "CLOSED"].includes(project.status) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(`/api/certificates?projectId=${project.id}`);
+                          if (res.ok) {
+                            const json = await res.json();
+                            if (json.certificates?.[0]) {
+                              setActiveCertificate(json.certificates[0]);
+                            }
+                          }
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-[#063063]/20 bg-[#FEF8D6] px-4 py-2.5 text-xs font-extrabold text-[#063063] hover:bg-[#F2C200]/40"
+                      >
+                        <Award className="h-4 w-4 text-[#063063]" />
+                        Lihat & Unduh Sertifikat Inovasi TTE (PDF)
+                      </button>
+                    )}
                   </div>
                 ) : isStage7LaunchGate ? (
                   currentUser.roleCode === "ROLE_PEMERINTAH" ? (
@@ -2969,6 +3019,10 @@ export function ProjectWorkspace({
           </div>
         </div>
       )}
+      <InnovationCertificateModal
+        certificate={activeCertificate}
+        onClose={() => setActiveCertificate(null)}
+      />
     </div>
   );
 }
