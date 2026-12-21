@@ -77,8 +77,17 @@ export function ProjectWorkspace({
   const [ideaSource, setIdeaSource] = useState("COCREATION");
   const [ideaSegment, setIdeaSegment] = useState("");
   const [ideaMaterial, setIdeaMaterial] = useState("");
+  const [ideaProblem, setIdeaProblem] = useState("");
+  const [ideaUvp, setIdeaUvp] = useState("");
+  const [ideaTargetPrice, setIdeaTargetPrice] = useState("350000");
+  const [ideaCapacity, setIdeaCapacity] = useState("100");
   const [ideaAttachment, setIdeaAttachment] = useState("");
+  const [docPreviewOpen, setDocPreviewOpen] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+
+  const [rdScoreMap, setRdScoreMap] = useState<Record<string, Record<string, number>>>({});
+  const [supNoteMap, setSupNoteMap] = useState<Record<string, string>>({});
+  const [govNoteMap, setGovNoteMap] = useState<Record<string, string>>({});
 
   const [criteriaDraft, setCriteriaDraft] = useState([
     { name: "Kelayakan Teknis & R&D", weightPercent: 30 },
@@ -91,9 +100,14 @@ export function ProjectWorkspace({
   const [conceptSummary, setConceptSummary] = useState("");
   const [conceptTechSpecs, setConceptTechSpecs] = useState("");
   const [conceptMatSpecs, setConceptMatSpecs] = useState("");
+  const [conceptVariants, setConceptVariants] = useState("Varian Standar, Varian Premium Eco");
+  const [conceptCoDesignNotes, setConceptCoDesignNotes] = useState("");
   const [conceptAttachment, setConceptAttachment] = useState("");
   const [testTitle, setTestTitle] = useState("");
   const [testDesc, setTestDesc] = useState("");
+  const [testMethod, setTestMethod] = useState("Survei Kuesioner Terstruktur");
+  const [testTargetResp, setTestTargetResp] = useState("30");
+  const [testThreshold, setTestThreshold] = useState("70");
 
   const [hpp, setHpp] = useState("238000");
   const [bepUnits, setBepUnits] = useState("85");
@@ -623,12 +637,39 @@ export function ProjectWorkspace({
                   TAHAP {selectedStageNo} · {activeStage?.versionNo || "v1.0"}
                 </span>
                 <h3 className="text-base font-bold text-[#1D63ED] sm:text-lg">
-                  {activeMeta.name}
+                  {selectedStageNo === 2
+                    ? "Penyaringan Kelayakan Sistem & Asesmen Mitra"
+                    : activeMeta.name}
                 </h3>
+                <p className="mt-0.5 text-[11px] text-[#64748B]">
+                  {selectedStageNo === 1 &&
+                    "Input ide & proposal awal (UMKM/Akademisi/Supplier) → Keluaran: Dokumen Inisiasi Resmi."}
+                  {selectedStageNo === 2 &&
+                    "Validasi objektif: Bobot 100% + Skor Sistem ≥ 3.50/5 + Cek Stok Supplier + Asesmen Regulasi Pemerintah."}
+                  {selectedStageNo === 3 &&
+                    "Perumusan varian konsep (UMKM), rancangan kuesioner uji (Akademisi), & suara pasar (Konsumen)."}
+                  {selectedStageNo === 4 &&
+                    "Penawaran material privat (Supplier), strategi pemasaran (Akademisi), & kalkulasi HPP/Margin terenkripsi."}
+                  {selectedStageNo === 5 &&
+                    "Pengiriman sampel (Supplier), progres prototipe (UMKM), uji lab (Akademisi), & checklist Halal/SNI."}
+                  {selectedStageNo === 6 &&
+                    "Pelaksanaan uji pasar terbatas & rating nyata Konsumen (syarat ≥ 3.5/5 atau revisi T4/T5)."}
+                  {selectedStageNo === 7 &&
+                    "Pengajuan berkas izin edar/Halal/SNI (UMKM) & Verifikasi ACC Peluncuran resmi oleh Pemerintah."}
+                </p>
               </div>
-              <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-                {activeStage?.status}
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDocPreviewOpen(true)}
+                  className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3 py-1 text-[11px] font-semibold text-[#1D63ED] hover:bg-[#EFF6FF]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Dokumen Resmi
+                </button>
+                <span className="rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
+                  {activeStage?.status}
+                </span>
+              </div>
             </div>
 
             {isStageLocked && (
@@ -644,29 +685,32 @@ export function ProjectWorkspace({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
                     <Lightbulb className="h-4 w-4 text-[#D9AC00]" />
-                    <span>Ide, Dokumen & Masukan Awal ({project.ideas?.length || 0})</span>
+                    <span>Formulir Ideasi, Riset & Inisiasi Produk ({project.ideas?.length || 0})</span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1D63ED] hover:bg-[#EFF6FF]"
+                    onClick={() => setDocPreviewOpen(true)}
+                    className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#1D63ED] bg-[#EFF6FF] px-3.5 py-1.5 text-xs font-bold text-[#1D63ED] hover:bg-[#1D63ED] hover:text-white"
                   >
-                    <Printer className="h-3.5 w-3.5" /> Cetak Dokumen Proyek
+                    <Printer className="h-3.5 w-3.5" /> Pratinjau & Cetak Dokumen Resmi
                   </button>
                 </div>
 
                 {canSubmitIdea && (
-                  <div className="grid grid-cols-1 gap-2.5 rounded-xl bg-[#F8FAFC] p-3.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-2">
+                    <div className="text-xs font-bold text-[#0F172A] sm:col-span-2">
+                      Lengkapi Data Usulan Produk / Riset Awal
+                    </div>
                     <input
                       value={ideaTitle}
                       onChange={(e) => setIdeaTitle(e.target.value)}
-                      placeholder="Judul ide produk..."
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:text-sm"
+                      placeholder="Judul ide produk / inovasi..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:text-sm"
                     />
                     <select
                       value={ideaSource}
                       onChange={(e) => setIdeaSource(e.target.value)}
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:text-sm"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:text-sm"
                     >
                       <option value="COCREATION">Co-Creation Produk</option>
                       <option value="MARKET_TREND">Riset Tren Pasar</option>
@@ -675,31 +719,57 @@ export function ProjectWorkspace({
                     <input
                       value={ideaSegment}
                       onChange={(e) => setIdeaSegment(e.target.value)}
-                      placeholder="Target konsumen / segmen pasar..."
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Target segmen konsumen (mis. Komuter urban 22-40 thn)..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                     />
                     <input
                       value={ideaMaterial}
                       onChange={(e) => setIdeaMaterial(e.target.value)}
-                      placeholder="Usulan bahan baku / nilai tambah..."
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Usulan bahan baku & pemasok..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="number"
+                      value={ideaTargetPrice}
+                      onChange={(e) => setIdeaTargetPrice(e.target.value)}
+                      placeholder="Estimasi harga jual (Rp)"
+                      className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="number"
+                      value={ideaCapacity}
+                      onChange={(e) => setIdeaCapacity(e.target.value)}
+                      placeholder="Target kapasitas awal (unit/bln)"
+                      className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={ideaProblem}
+                      onChange={(e) => setIdeaProblem(e.target.value)}
+                      placeholder="Latar belakang masalah / gap pasar yang ingin diselesaikan..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
+                    />
+                    <input
+                      value={ideaUvp}
+                      onChange={(e) => setIdeaUvp(e.target.value)}
+                      placeholder="Keunggulan nilai tambah (Unique Value Proposition)..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
                     />
                     <textarea
                       value={ideaDesc}
                       onChange={(e) => setIdeaDesc(e.target.value)}
-                      placeholder="Uraian lengkap ide produk, masalah yang diselesaikan, dan potensi pasar..."
+                      placeholder="Uraian lengkap konsep awal produk, dimensi/fitur utama, dan potensi kolaborasi..."
                       rows={3}
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2 sm:text-sm"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2 sm:text-sm"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] hover:border-[#1D63ED]">
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] hover:border-[#1D63ED]">
                         <Upload className="h-3.5 w-3.5 text-[#1D63ED]" />
                         <span>
                           {uploadingField === "idea"
                             ? "Mengunggah..."
                             : ideaAttachment
                               ? "Dokumen Terlampir ✔"
-                              : "Unggah Dokumen / Sketsa (PDF/Gambar)"}
+                              : "Unggah Sketsa / Proposal (PDF/Gambar)"}
                         </span>
                         <input
                           type="file"
@@ -715,6 +785,18 @@ export function ProjectWorkspace({
                         type="button"
                         disabled={submitting || !ideaTitle || !ideaDesc}
                         onClick={async () => {
+                          const composedDesc = [
+                            ideaDesc.trim(),
+                            ideaProblem.trim() ? `Masalah Pasar: ${ideaProblem.trim()}` : "",
+                            ideaUvp.trim() ? `Nilai Tambah: ${ideaUvp.trim()}` : "",
+                            ideaTargetPrice
+                              ? `Target Harga: Rp ${Number(ideaTargetPrice).toLocaleString("id-ID")}`
+                              : "",
+                            ideaCapacity ? `Kapasitas Awal: ${ideaCapacity} unit/bulan` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" | ");
+
                           const ok = await apiCall(
                             "/api/ideas",
                             "POST",
@@ -722,22 +804,24 @@ export function ProjectWorkspace({
                               projectId: project.id,
                               sourceType: ideaSource,
                               title: ideaTitle,
-                              description: ideaDesc,
+                              description: composedDesc,
                               targetSegment: ideaSegment,
                               materialRef: ideaMaterial,
                               attachmentUrl: ideaAttachment,
                             },
-                            "Ide & lampiran tersimpan ke database proyek."
+                            "Ide & dokumen terstruktur tersimpan ke proyek."
                           );
                           if (ok) {
                             setIdeaTitle("");
                             setIdeaDesc("");
                             setIdeaSegment("");
                             setIdeaMaterial("");
+                            setIdeaProblem("");
+                            setIdeaUvp("");
                             setIdeaAttachment("");
                           }
                         }}
-                        className="rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-semibold text-white hover:bg-[#154BB8] disabled:opacity-50"
+                        className="rounded-full bg-[#1D63ED] px-5 py-2 text-xs font-bold text-white hover:bg-[#154BB8] disabled:opacity-50"
                       >
                         Simpan Ide & Dokumen
                       </button>
@@ -748,30 +832,34 @@ export function ProjectWorkspace({
                 <div className="space-y-2.5">
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {(project.ideas || []).map((idea: any) => (
-                    <div key={idea.id} className="rounded-xl border border-[#E2E8F0] p-3.5">
+                    <div key={idea.id} className="rounded-2xl border border-[#E2E8F0] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-bold text-[#0F172A]">{idea.title}</span>
-                        <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D63ED]">
+                        <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D63ED]">
                           {idea.sourceType} · {idea.status}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#475569]">{idea.description}</p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                        {idea.description}
+                      </p>
                       {(idea.targetSegment || idea.materialRef) && (
                         <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#475569]">
                           {idea.targetSegment && (
-                            <span>
+                            <span className="rounded-lg bg-[#F8FAFC] px-2.5 py-1">
                               <strong>Segmen:</strong> {idea.targetSegment}
                             </span>
                           )}
                           {idea.materialRef && (
-                            <span>
+                            <span className="rounded-lg bg-[#F8FAFC] px-2.5 py-1">
                               <strong>Bahan/Keunggulan:</strong> {idea.materialRef}
                             </span>
                           )}
                         </div>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                        <span>Pengusul: {idea.author?.fullName}</span>
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2 text-[11px] text-[#64748B]">
+                        <span>
+                          Pengusul: <strong>{idea.author?.fullName}</strong>
+                        </span>
                         {idea.attachmentUrl && (
                           <a
                             href={idea.attachmentUrl}
@@ -789,27 +877,38 @@ export function ProjectWorkspace({
               </div>
             )}
 
-            {/* STAGE 2: SCREENING */}
+            {/* STAGE 2: PENYARINGAN KELAYAKAN SISTEM & ASESMEN MITRA (SCREENING) */}
             {selectedStageNo === 2 && (
               <div className="mt-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
                     <Sliders className="h-4 w-4 text-[#D9AC00]" />
-                    <span>Kriteria & Penilaian Kelayakan Bersama</span>
+                    <span>Penyaringan Sistem (Skor ≥ 3.50) & Asesmen Mitra / Pemerintah</span>
                   </div>
                   <span
-                    className={`font-mono-num rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    className={`font-mono-num rounded-full px-3 py-1 text-xs font-bold ${
                       Math.abs(totalWeight - 100) < 0.01
                         ? "bg-[#DCFCE7] text-[#15803D]"
                         : "bg-[#FEE2E2] text-[#B91C1C]"
                     }`}
                   >
-                    Bobot: {totalWeight}%
+                    Total Bobot: {totalWeight}% (Wajib 100%)
                   </span>
+                </div>
+
+                <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/60 p-3 text-xs text-[#063063]">
+                  <strong>Mekanisme Objektif Tahap 2:</strong> UMKM menetapkan bobot kriteria (100%),
+                  lalu sistem menghitung kelayakan secara otomatis dari penilaian independen{" "}
+                  <strong>Akademisi</strong>, verifikasi stok <strong>Supplier</strong>, dan asesmen
+                  regulasi SNI/Halal oleh <strong>Pemerintah</strong>. Ide baru berstatus{" "}
+                  <strong>Siap Lanjut</strong> jika skor terbobot ≥ 3.50/5.00 dan ketiganya lengkap.
                 </div>
 
                 {isOwner && !isStageLocked && !isArchived && (
                   <div className="space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
+                    <div className="text-xs font-bold text-[#0F172A]">
+                      Bobot Kriteria Penilaian (UMKM)
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {criteriaDraft.map((c, idx) => (
                         <div key={idx} className="flex items-center gap-2">
@@ -846,153 +945,302 @@ export function ProjectWorkspace({
                           "Bobot kriteria tersimpan."
                         )
                       }
-                      className="rounded-lg bg-[#1D63ED] px-3.5 py-2 text-xs font-semibold text-white"
+                      className="rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-semibold text-white"
                     >
-                      Simpan Kriteria
+                      Simpan Kriteria (100%)
                     </button>
                   </div>
                 )}
 
                 <div className="space-y-3">
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {(project.ideas || []).map((idea: any) => (
-                    <div key={idea.id} className="rounded-xl border border-[#E2E8F0] p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-sm font-bold text-[#0F172A]">{idea.title}</div>
-                        <span className="font-mono-num rounded bg-[#FEFCE8] px-2.5 py-0.5 text-xs font-bold text-[#1D63ED]">
-                          Skor: {idea.weightedScore ?? "-"} / 5.00
-                        </span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-[#475569] sm:grid-cols-3">
-                        <div>R&D: {idea.rdFeasibilityScore ?? "-"}</div>
-                        <div>
-                          Stok:{" "}
-                          {idea.supplyAvailable === null
-                            ? "Belum dicek"
-                            : idea.supplyAvailable
-                              ? "Tersedia"
-                              : "Terbatas"}
+                  {(project.ideas || []).map((idea: any) => {
+                    const weightReady =
+                      Math.abs(totalWeight - 100) < 0.01 &&
+                      (project.screeningCriteria?.length || 0) > 0;
+                    const hasScore =
+                      idea.weightedScore !== null && idea.weightedScore !== undefined;
+                    const passThreshold = Number(idea.weightedScore || 0) >= 3.5;
+                    const hasStock = idea.supplyAvailable === true;
+                    const hasGov = Boolean(idea.regulationNotes);
+
+                    let screeningStatus = {
+                      label: "MENUNGGU KRITERIA 100%",
+                      cls: "bg-[#F1F5F9] text-[#475569]",
+                    };
+                    if (weightReady && !hasScore) {
+                      screeningStatus = {
+                        label: "MENUNGGU ASESMEN R&D AKADEMISI",
+                        cls: "bg-[#FEF8D6] text-[#B45309]",
+                      };
+                    } else if (hasScore && !passThreshold) {
+                      screeningStatus = {
+                        label: "TIDAK MEMENUHI AMBANG SISTEM (< 3.50)",
+                        cls: "bg-[#FEE2E2] text-[#B91C1C]",
+                      };
+                    } else if (!hasStock) {
+                      screeningStatus = {
+                        label: "MENUNGGU VERIFIKASI STOK SUPPLIER",
+                        cls: "bg-[#FEF8D6] text-[#B45309]",
+                      };
+                    } else if (!hasGov) {
+                      screeningStatus = {
+                        label: "MENUNGGU ASESMEN REGULASI PEMERINTAH",
+                        cls: "bg-[#EFF6FF] text-[#1D63ED]",
+                      };
+                    } else if (weightReady && passThreshold && hasStock && hasGov) {
+                      screeningStatus = {
+                        label: "LOLOS VALIDASI SISTEM & ASESMEN (SIAP TAHAP 3)",
+                        cls: "bg-[#DCFCE7] text-[#15803D]",
+                      };
+                    }
+
+                    const ideaScores = rdScoreMap[idea.id] || {};
+
+                    return (
+                      <div key={idea.id} className="rounded-2xl border border-[#E2E8F0] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-bold text-[#0F172A]">{idea.title}</div>
+                            <span
+                              className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${screeningStatus.cls}`}
+                            >
+                              Status: {screeningStatus.label}
+                            </span>
+                          </div>
+                          <span className="font-mono-num rounded-xl bg-[#FEFCE8] px-3 py-1 text-xs font-bold text-[#063063]">
+                            Skor Sistem: {idea.weightedScore ?? "-"} / 5.00
+                          </span>
                         </div>
-                        <div>Regulasi: {idea.regulationNotes || "-"}</div>
-                      </div>
-                      {!isStageLocked && !isArchived && (
-                        <div className="mt-3 flex flex-wrap gap-2 border-t border-[#E2E8F0] pt-2.5">
-                          {currentUser.roleCode === "ROLE_AKADEMISI" &&
-                            project.screeningCriteria?.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  apiCall(
-                                    `/api/projects/${project.id}/screening`,
-                                    "PUT",
-                                    {
-                                      ideaId: idea.id,
-                                      scores: project.screeningCriteria.map(
-                                        (c: { id: string }) => ({
-                                          criterionId: c.id,
-                                          score: 4.5,
-                                        })
-                                      ),
-                                    },
-                                    "Nilai kelayakan R&D disimpan."
-                                  )
-                                }
-                                className="rounded-lg bg-[#1D63ED] px-3 py-1.5 text-xs font-semibold text-white"
-                              >
-                                Nilai Kelayakan R&D (4.5/5)
-                              </button>
+
+                        <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                          <div className="rounded-xl bg-[#F8FAFC] p-2.5">
+                            <div className="text-[10px] font-semibold uppercase text-[#64748B]">
+                              1. Kelayakan R&D (Akademisi)
+                            </div>
+                            <div className="font-mono-num mt-0.5 font-bold text-[#0F172A]">
+                              {hasScore ? `${idea.weightedScore} / 5.00` : "Belum dinilai"}
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-[#F8FAFC] p-2.5">
+                            <div className="text-[10px] font-semibold uppercase text-[#64748B]">
+                              2. Kesiapan Stok (Supplier)
+                            </div>
+                            <div className="mt-0.5 font-bold text-[#0F172A]">
+                              {idea.supplyAvailable === null
+                                ? "Menunggu cek Supplier"
+                                : idea.supplyAvailable
+                                  ? "✔ Tersedia"
+                                  : "Terbatas"}
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-[#F8FAFC] p-2.5">
+                            <div className="text-[10px] font-semibold uppercase text-[#64748B]">
+                              3. Asesmen Regulasi (Pemerintah)
+                            </div>
+                            <div className="mt-0.5 font-bold text-[#0F172A]">
+                              {idea.regulationNotes || "Menunggu review Pemerintah"}
+                            </div>
+                          </div>
+                        </div>
+
+                        {!isStageLocked && !isArchived && (
+                          <div className="mt-3 space-y-2.5 border-t border-[#E2E8F0] pt-3">
+                            {currentUser.roleCode === "ROLE_AKADEMISI" &&
+                              project.screeningCriteria?.length > 0 && (
+                                <div className="space-y-2 rounded-xl bg-[#F8FAFC] p-3 text-xs">
+                                  <div className="font-bold text-[#1D63ED]">
+                                    Form Penilaian Kelayakan R&D Akademisi (Skala 1–5)
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    {project.screeningCriteria.map(
+                                      (c: { id: string; name: string; weightPercent: number }) => (
+                                        <div
+                                          key={c.id}
+                                          className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5"
+                                        >
+                                          <span className="truncate">
+                                            {c.name} ({c.weightPercent}%)
+                                          </span>
+                                          <input
+                                            type="number"
+                                            min={1}
+                                            max={5}
+                                            step={0.1}
+                                            value={ideaScores[c.id] ?? 4.5}
+                                            onChange={(e) =>
+                                              setRdScoreMap({
+                                                ...rdScoreMap,
+                                                [idea.id]: {
+                                                  ...ideaScores,
+                                                  [c.id]: Number(e.target.value),
+                                                },
+                                              })
+                                            }
+                                            className="font-mono-num w-16 rounded border border-[#E2E8F0] px-2 py-1 text-xs font-bold"
+                                          />
+                                        </div>
+                                      )
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() =>
+                                      apiCall(
+                                        `/api/projects/${project.id}/screening`,
+                                        "PUT",
+                                        {
+                                          ideaId: idea.id,
+                                          scores: project.screeningCriteria.map(
+                                            (c: { id: string }) => ({
+                                              criterionId: c.id,
+                                              score: ideaScores[c.id] ?? 4.5,
+                                            })
+                                          ),
+                                        },
+                                        "Nilai kelayakan R&D disimpan & skor sistem dihitung otomatis."
+                                      )
+                                    }
+                                    className="rounded-full bg-[#1D63ED] px-4 py-1.5 text-xs font-semibold text-white"
+                                  >
+                                    Simpan Skor R&D
+                                  </button>
+                                </div>
+                              )}
+
+                            {currentUser.roleCode === "ROLE_SUPPLIER" && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  value={supNoteMap[idea.id] || ""}
+                                  onChange={(e) =>
+                                    setSupNoteMap({ ...supNoteMap, [idea.id]: e.target.value })
+                                  }
+                                  placeholder="Catatan kesiapan bahan baku & estimasi lead time..."
+                                  className="flex-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    apiCall(
+                                      "/api/ideas",
+                                      "PATCH",
+                                      {
+                                        ideaId: idea.id,
+                                        supplyAvailable: true,
+                                        supplyNotes:
+                                          supNoteMap[idea.id] ||
+                                          "Stok bahan baku tersedia & siap dipasok.",
+                                      },
+                                      "Verifikasi stok Supplier disimpan."
+                                    )
+                                  }
+                                  className="rounded-full bg-[#1D63ED] px-3.5 py-1.5 text-xs font-bold text-white"
+                                >
+                                  Konfirmasi Stok Tersedia
+                                </button>
+                              </div>
                             )}
-                          {currentUser.roleCode === "ROLE_SUPPLIER" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                apiCall(
-                                  "/api/ideas",
-                                  "PATCH",
-                                  {
-                                    ideaId: idea.id,
-                                    supplyAvailable: true,
-                                    supplyNotes: "Stok material tersedia.",
-                                  },
-                                  "Ketersediaan stok dikonfirmasi."
-                                )
-                              }
-                              className="rounded-lg border border-[#1D63ED] bg-white px-3 py-1.5 text-xs font-bold text-[#1D63ED] hover:bg-[#EFF6FF]"
-                            >
-                              Verifikasi Stok
-                            </button>
-                          )}
-                          {currentUser.roleCode === "ROLE_PEMERINTAH" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                apiCall(
-                                  "/api/ideas",
-                                  "PATCH",
-                                  {
-                                    ideaId: idea.id,
-                                    regulationNotes: "Sesuai ketentuan SNI & Halal.",
-                                  },
-                                  "Catatan regulasi disimpan."
-                                )
-                              }
-                              className="rounded-lg border border-[#1D63ED] bg-white px-3 py-1.5 text-xs font-bold text-[#1D63ED] hover:bg-[#EFF6FF]"
-                            >
-                              Verifikasi Regulasi
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+
+                            {currentUser.roleCode === "ROLE_PEMERINTAH" && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  value={govNoteMap[idea.id] || ""}
+                                  onChange={(e) =>
+                                    setGovNoteMap({ ...govNoteMap, [idea.id]: e.target.value })
+                                  }
+                                  placeholder="Catatan asesmen regulasi, SNI & Halal..."
+                                  className="flex-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    apiCall(
+                                      "/api/ideas",
+                                      "PATCH",
+                                      {
+                                        ideaId: idea.id,
+                                        regulationNotes:
+                                          govNoteMap[idea.id] ||
+                                          "Memenuhi ketentuan awal SNI & Halal.",
+                                      },
+                                      "Asesmen regulasi Pemerintah disimpan."
+                                    )
+                                  }
+                                  className="rounded-full bg-[#1D63ED] px-3.5 py-1.5 text-xs font-bold text-white"
+                                >
+                                  Setujui Asesmen Regulasi
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* STAGE 3: KONSEP & UJI KONSEP */}
+            {/* STAGE 3: PENGEMBANGAN KONSEP & UJI KONSEP TERPERINCI */}
             {selectedStageNo === 3 && (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#1D63ED]">
                   <Layers className="h-4 w-4 text-[#D9AC00]" />
-                  <span>Konsep Produk & Hasil Uji Konsumen</span>
+                  <span>Pengembangan Varian Konsep & Uji Konsep Terstruktur</span>
                 </div>
 
                 {canCreateConcept && (
-                  <div className="grid grid-cols-1 gap-2.5 rounded-xl bg-[#F8FAFC] p-3.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-2">
+                    <div className="text-xs font-bold text-[#0F172A] sm:col-span-2">
+                      1. Dokumen Konsep & Varian Produk (UMKM)
+                    </div>
                     <input
                       value={conceptTitle}
                       onChange={(e) => setConceptTitle(e.target.value)}
-                      placeholder="Judul Konsep"
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Judul Konsep Produk"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={conceptVariants}
+                      onChange={(e) => setConceptVariants(e.target.value)}
+                      placeholder="Varian konsep (pisah koma, mis. Varian Standar, Varian Premium)"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                     />
                     <input
                       value={conceptMatSpecs}
                       onChange={(e) => setConceptMatSpecs(e.target.value)}
-                      placeholder="Spesifikasi Material"
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Spesifikasi Material (kulit, lining, aksesoris)"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                     />
                     <input
                       value={conceptTechSpecs}
                       onChange={(e) => setConceptTechSpecs(e.target.value)}
-                      placeholder="Spesifikasi Teknis"
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
+                      placeholder="Spesifikasi Teknis & Dimensi (cm, jahitan, fitur)"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <input
+                      value={conceptCoDesignNotes}
+                      onChange={(e) => setConceptCoDesignNotes(e.target.value)}
+                      placeholder="Catatan co-design dengan Akademisi & Supplier..."
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
                     />
                     <textarea
                       value={conceptSummary}
                       onChange={(e) => setConceptSummary(e.target.value)}
-                      placeholder="Ringkasan konsep..."
+                      placeholder="Ringkasan konsep, perbedaan tiap varian, & manfaat utama bagi konsumen..."
                       rows={2}
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] hover:border-[#1D63ED]">
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#475569] hover:border-[#1D63ED]">
                         <Upload className="h-3.5 w-3.5 text-[#1D63ED]" />
                         <span>
                           {uploadingField === "concept"
                             ? "Mengunggah..."
                             : conceptAttachment
                               ? "Lampiran Konsep Siap ✔"
-                              : "Unggah Sketsa / Dokumen Konsep"}
+                              : "Unggah Sketsa / Desain Konsep"}
                         </span>
                         <input
                           type="file"
@@ -1007,6 +1255,11 @@ export function ProjectWorkspace({
                         type="button"
                         disabled={submitting || !conceptTitle}
                         onClick={async () => {
+                          const variantObjects = conceptVariants
+                            .split(",")
+                            .map((v) => v.trim())
+                            .filter(Boolean)
+                            .map((name) => ({ name }));
                           const ok = await apiCall(
                             `/api/projects/${project.id}/concepts`,
                             "POST",
@@ -1015,17 +1268,20 @@ export function ProjectWorkspace({
                               conceptSummary,
                               technicalSpecs: conceptTechSpecs,
                               materialSpecs: conceptMatSpecs,
+                              variants: variantObjects,
+                              coDesignNotes: conceptCoDesignNotes,
                               attachmentUrl: conceptAttachment,
                             },
-                            "Konsep tersimpan."
+                            "Konsep & varian produk tersimpan."
                           );
                           if (ok) {
                             setConceptTitle("");
                             setConceptSummary("");
+                            setConceptCoDesignNotes("");
                             setConceptAttachment("");
                           }
                         }}
-                        className="rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-semibold text-white"
+                        className="rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white"
                       >
                         Simpan Konsep
                       </button>
@@ -1034,21 +1290,49 @@ export function ProjectWorkspace({
                 )}
 
                 {canCreateConceptTest && (
-                  <div className="grid grid-cols-1 gap-2 rounded-xl bg-[#F8FAFC] p-3.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#DBEAFE] bg-[#F8FAFC] p-4 sm:grid-cols-2">
                     <div className="text-xs font-bold text-[#1D63ED] sm:col-span-2">
-                      Rancang Survei Uji Konsep (Akademisi)
+                      2. Rancangan Uji Konsep Terstruktur (Akademisi)
                     </div>
                     <input
                       value={testTitle}
                       onChange={(e) => setTestTitle(e.target.value)}
-                      placeholder="Judul survei uji konsep..."
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Judul Uji Konsep (mis. Uji Preferensi Desain & Harga)"
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <select
+                      value={testMethod}
+                      onChange={(e) => setTestMethod(e.target.value)}
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    >
+                      <option value="Survei Kuesioner Terstruktur">
+                        Survei Kuesioner Terstruktur
+                      </option>
+                      <option value="Uji Preferensi Varian A/B">Uji Preferensi Varian A/B</option>
+                      <option value="Focus Group Discussion (FGD)">
+                        Focus Group Discussion (FGD)
+                      </option>
+                    </select>
+                    <input
+                      type="number"
+                      value={testTargetResp}
+                      onChange={(e) => setTestTargetResp(e.target.value)}
+                      placeholder="Target responden (org)"
+                      className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                     />
                     <input
+                      type="number"
+                      value={testThreshold}
+                      onChange={(e) => setTestThreshold(e.target.value)}
+                      placeholder="Ambang lolos minat beli (%)"
+                      className="font-mono-num rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                    />
+                    <textarea
                       value={testDesc}
                       onChange={(e) => setTestDesc(e.target.value)}
-                      placeholder="Tujuan survei..."
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                      placeholder="Tujuan uji konsep & aspek yang diukur (daya tarik visual, ergonomi, harga, kesesuaian fungsi)..."
+                      rows={2}
+                      className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs sm:col-span-2"
                     />
                     <div className="sm:col-span-2">
                       <button
@@ -1061,21 +1345,40 @@ export function ProjectWorkspace({
                             {
                               action: "CREATE_TEST",
                               title: testTitle,
-                              description: testDesc,
+                              description: `${testDesc || "Evaluasi penerimaan konsep oleh calon konsumen."} | Metode: ${testMethod} | Target: ${testTargetResp} responden | Syarat Lolos: ≥ ${testThreshold}% berminat.`,
                               questionnaireSchema: [
-                                { id: "q1", label: "Kesesuaian konsep (1-5)", type: "rating" },
+                                {
+                                  id: "q1",
+                                  label: "Daya tarik desain & estetika produk (1-5)",
+                                  type: "rating",
+                                },
+                                {
+                                  id: "q2",
+                                  label: "Kesesuaian fungsi & material kulit (1-5)",
+                                  type: "rating",
+                                },
+                                {
+                                  id: "q3",
+                                  label: "Kesesuaian perkiraan harga jual (1-5)",
+                                  type: "rating",
+                                },
+                                {
+                                  id: "q4",
+                                  label: "Kesediaan membeli produk jika dirilis (Ya/Tidak)",
+                                  type: "boolean",
+                                },
                               ],
                             },
-                            "Survei uji konsep dipublikasikan ke Konsumen."
+                            "Uji konsep terstruktur dipublikasikan ke Konsumen."
                           );
                           if (ok) {
                             setTestTitle("");
                             setTestDesc("");
                           }
                         }}
-                        className="rounded-lg bg-[#1D63ED] px-4 py-2 text-xs font-semibold text-white"
+                        className="rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white"
                       >
-                        Publikasikan Survei Uji Konsep
+                        Publikasikan Rancangan Uji Konsep
                       </button>
                     </div>
                   </div>
@@ -1083,25 +1386,98 @@ export function ProjectWorkspace({
 
                 <div className="space-y-2.5">
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  {(project.concepts || []).map((c: any) => (
-                    <div key={c.id} className="rounded-xl border border-[#E2E8F0] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-[#0F172A]">{c.title}</span>
-                        <span className="font-mono-num rounded bg-[#EFF6FF] px-2 py-0.5 text-xs font-bold text-[#1D63ED]">
-                          {c.versionNo}
-                        </span>
+                  {(project.concepts || []).map((c: any) => {
+                    let vList: { name: string }[] = [];
+                    try {
+                      vList = JSON.parse(c.variantsJson || "[]");
+                    } catch {
+                      vList = [];
+                    }
+                    return (
+                      <div key={c.id} className="rounded-2xl border border-[#E2E8F0] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-bold text-[#0F172A]">{c.title}</span>
+                          <span className="font-mono-num rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-bold text-[#1D63ED]">
+                            {c.versionNo}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#475569]">{c.conceptSummary}</p>
+                        {(c.materialSpecs || c.technicalSpecs) && (
+                          <div className="mt-2 grid grid-cols-1 gap-2 rounded-xl bg-[#F8FAFC] p-2.5 text-[11px] text-[#475569] sm:grid-cols-2">
+                            {c.materialSpecs && (
+                              <div>
+                                <strong>Material:</strong> {c.materialSpecs}
+                              </div>
+                            )}
+                            {c.technicalSpecs && (
+                              <div>
+                                <strong>Teknis:</strong> {c.technicalSpecs}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {vList.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {vList.map((v, idx) => (
+                              <span
+                                key={idx}
+                                className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#1D63ED]"
+                              >
+                                {v.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <p className="mt-1 text-xs text-[#475569]">{c.conceptSummary}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-                  <div className="flex items-center justify-between text-xs font-bold text-[#1D63ED]">
+                {/* Detail Skenario Uji Konsep Aktif */}
+                {(project.conceptTests || []).filter(
+                  (t: { testType: string }) => t.testType === "CONCEPT_TEST"
+                ).length > 0 && (
+                  <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <div className="text-xs font-bold text-[#1D63ED]">
+                      Rincian Uji Konsep yang Berjalan
+                    </div>
+                    {(project.conceptTests || [])
+                      .filter((t: { testType: string }) => t.testType === "CONCEPT_TEST")
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      .map((t: any) => {
+                        let qList: { label: string }[] = [];
+                        try {
+                          qList = JSON.parse(t.questionnaireSchemaJson || "[]");
+                        } catch {
+                          qList = [];
+                        }
+                        return (
+                          <div key={t.id} className="rounded-xl bg-white p-3 text-xs">
+                            <div className="flex items-center justify-between font-bold text-[#0F172A]">
+                              <span>{t.title}</span>
+                              <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
+                                {t.status}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[#475569]">{t.description}</p>
+                            {qList.length > 0 && (
+                              <div className="mt-2 border-t border-[#F1F5F9] pt-2 text-[11px] text-[#64748B]">
+                                <strong>Indikator yang Diuji:</strong>{" "}
+                                {qList.map((q) => q.label).join(" · ")}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
+                <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#1D63ED]">
                     <span>Hasil Survei Uji Konsep</span>
                     <span className="font-mono-num">
-                      {project.feedbackSummary?.avgConceptRating || 0} / 5.0 (
-                      {project.feedbackSummary?.conceptResponses?.length || 0} responden)
+                      Rating: {project.feedbackSummary?.avgConceptRating || 0} / 5.0 ·{" "}
+                      {project.feedbackSummary?.conceptResponses?.length || 0} responden
                     </span>
                   </div>
                   <div className="mt-2 h-36 w-full">
@@ -2009,7 +2385,9 @@ export function ProjectWorkspace({
                   <span>
                     {selectedStageNo === 7
                       ? "Persetujuan Peluncuran (Pemerintah)"
-                      : `Gerbang Tahap ${selectedStageNo} (UMKM)`}
+                      : selectedStageNo === 2
+                        ? "Gerbang 2 — Validasi Sistem & Mitra"
+                        : `Gerbang Tahap ${selectedStageNo} (UMKM)`}
                   </span>
                 </div>
 
@@ -2279,6 +2657,192 @@ export function ProjectWorkspace({
           </div>
         </div>
       </div>
+
+      {/* Modal Pratinjau & Cetak Dokumen Resmi Proyek NPD (Formatted Paper Sheet) */}
+      {docPreviewOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0B193C]/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
+            <div className="no-print sticky top-0 z-10 flex items-center justify-between border-b border-[#E2E8F0] bg-white px-6 py-4">
+              <div className="text-sm font-bold text-[#063063]">
+                Pratinjau Dokumen Resmi Proyek NPD
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1D63ED] px-4 py-2 text-xs font-bold text-white hover:bg-[#154BB8]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Cetak / Simpan PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocPreviewOpen(false)}
+                  className="rounded-full border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569]"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+
+            <div id="official-npd-doc" className="space-y-5 p-6 text-xs text-[#0F172A] sm:p-8">
+              {/* Kop Dokumen Resmi */}
+              <div className="flex items-center justify-between border-b-2 border-[#063063] pb-4">
+                <div className="flex items-center gap-3">
+                  <img src="/uii-logo.svg" alt="Logo UII" className="h-12 w-12 object-contain" />
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#063063]">
+                      SIM-NPD UMKM · EKOSISTEM KOLABORASI MULTI-STAKEHOLDER
+                    </div>
+                    <div className="text-base font-extrabold text-[#0F172A]">
+                      DOKUMEN PROPOSAL & REKAM JEJAK PENGEMBANGAN PRODUK BARU
+                    </div>
+                    <div className="text-[11px] text-[#64748B]">
+                      Program Doktor Rekayasa Industri FTI Universitas Islam Indonesia
+                    </div>
+                  </div>
+                </div>
+                <div className="font-mono-num text-right text-[11px]">
+                  <div className="font-bold text-[#1D63ED]">DOC-{project.projectCode}</div>
+                  <div>Status: {project.status}</div>
+                  <div>Tahap: {project.currentStageNo} / 7</div>
+                </div>
+              </div>
+
+              {/* I. Identitas Proyek */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#063063]">
+                  I. Identitas Proyek & Pemilik Usaha
+                </h4>
+                <table className="w-full border-collapse border border-[#DCE3EE] text-xs">
+                  <tbody>
+                    <tr>
+                      <td className="w-44 border border-[#DCE3EE] bg-[#F8FAFC] px-3 py-2 font-semibold">
+                        Kode & Nama Produk
+                      </td>
+                      <td className="border border-[#DCE3EE] px-3 py-2 font-bold">
+                        [{project.projectCode}] {project.title}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-[#DCE3EE] bg-[#F8FAFC] px-3 py-2 font-semibold">
+                        UMKM Pemilik Proyek
+                      </td>
+                      <td className="border border-[#DCE3EE] px-3 py-2">
+                        {project.owner?.umkmProfile?.businessName || project.owner?.fullName}
+                        {project.owner?.umkmProfile?.nibNumber &&
+                          ` (NIB: ${project.owner.umkmProfile.nibNumber})`}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-[#DCE3EE] bg-[#F8FAFC] px-3 py-2 font-semibold">
+                        Sektor & Anggaran Awal
+                      </td>
+                      <td className="font-mono-num border border-[#DCE3EE] px-3 py-2">
+                        {project.sector} · Rp {Number(project.initialBudget || 0).toLocaleString("id-ID")}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-[#DCE3EE] bg-[#F8FAFC] px-3 py-2 font-semibold">
+                        Ringkasan Proyek
+                      </td>
+                      <td className="border border-[#DCE3EE] px-3 py-2">{project.description}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* II. Ideasi & Hasil Penyaringan Kelayakan */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#063063]">
+                  II. Data Ideasi, Asesmen Mitra & Skor Penyaringan (Tahap 1–2)
+                </h4>
+                {(project.ideas || []).length === 0 ? (
+                  <p className="italic text-[#64748B]">Belum ada ide tersimpan.</p>
+                ) : (
+                  <table className="w-full border-collapse border border-[#DCE3EE] text-[11px]">
+                    <thead className="bg-[#F8FAFC] text-left">
+                      <tr>
+                        <th className="border border-[#DCE3EE] px-2.5 py-2">Judul & Uraian Ide</th>
+                        <th className="border border-[#DCE3EE] px-2.5 py-2">Segmen & Bahan</th>
+                        <th className="border border-[#DCE3EE] px-2.5 py-2">Skor Sistem & Asesmen</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {(project.ideas || []).map((idItem: any) => (
+                        <tr key={idItem.id}>
+                          <td className="border border-[#DCE3EE] px-2.5 py-2 align-top">
+                            <div className="font-bold">{idItem.title}</div>
+                            <div className="mt-0.5 text-[#475569]">{idItem.description}</div>
+                          </td>
+                          <td className="border border-[#DCE3EE] px-2.5 py-2 align-top">
+                            <div>Segmen: {idItem.targetSegment || "-"}</div>
+                            <div>Bahan: {idItem.materialRef || "-"}</div>
+                          </td>
+                          <td className="font-mono-num border border-[#DCE3EE] px-2.5 py-2 align-top">
+                            <div>Skor: {idItem.weightedScore ?? "-"} / 5.00</div>
+                            <div>
+                              Stok: {idItem.supplyAvailable ? "Tersedia" : "Belum"}
+                            </div>
+                            <div>Regulasi: {idItem.regulationNotes || "-"}</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* III. Konsep & Hasil Uji */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#063063]">
+                  III. Ringkasan Konsep, Uji Konsumen & Uji Mutu (Tahap 3–7)
+                </h4>
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#DCE3EE] p-3 sm:grid-cols-2">
+                  <div>
+                    <strong>Jumlah Konsep:</strong> {(project.concepts || []).length} dokumen (
+                    {project.concepts?.[0]?.title || "-"})
+                  </div>
+                  <div>
+                    <strong>Skor Uji Konsep Konsumen:</strong>{" "}
+                    {project.feedbackSummary?.avgConceptRating || 0}/5 (
+                    {project.feedbackSummary?.conceptResponses?.length || 0} responden)
+                  </div>
+                  <div>
+                    <strong>Prototipe & Uji Lab:</strong> {(project.prototypes || []).length} log ·{" "}
+                    {(project.labTests || []).length} hasil uji/izin
+                  </div>
+                  <div>
+                    <strong>Skor Uji Pasar:</strong> {project.feedbackSummary?.avgMarketRating || 0}/5 (
+                    {project.feedbackSummary?.marketConversionRate || 0}% konversi)
+                  </div>
+                </div>
+              </div>
+
+              {/* IV. Jejak Keputusan Stage-Gate */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#063063]">
+                  IV. Rekam Jejak Keputusan Stage-Gate & Tim Kolaborator
+                </h4>
+                <div className="space-y-1">
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                  {(project.gateHistory || []).map((h: any) => (
+                    <div
+                      key={h.id}
+                      className="flex items-center justify-between border-b border-[#F1F5F9] py-1 text-[11px]"
+                    >
+                      <span>
+                        <strong>Gate {h.stageNo} ({h.versionNo})</strong> — {h.notes}
+                      </span>
+                      <span className="font-mono-num font-bold text-[#1D63ED]">{h.decision}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

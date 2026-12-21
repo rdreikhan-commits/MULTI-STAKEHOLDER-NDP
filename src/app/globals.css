@@ -32,4 +32,21 @@ body {
   body {
     background: #ffffff !important;
   }
+  body * {
+    visibility: hidden;
+  }
+  #official-npd-doc,
+  #official-npd-doc * {
+    visibility: visible !important;
+  }
+  #official-npd-doc {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 16px;
+    border: none !important;
+    box-shadow: none !important;
+  }
 }
